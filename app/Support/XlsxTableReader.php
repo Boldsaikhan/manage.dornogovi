@@ -102,9 +102,18 @@ class XlsxTableReader
         $xpath = new DOMXPath($dom);
         $xpath->registerNamespace('s', self::NS);
 
-        $rows = [];
+        /** @var array<int, array<int, string>> $grid мөрийн дугаар => багана => утга */
+        $grid = [];
+        /** @var list<int> $order уншсан дараалал */
+        $order = [];
+        $nextRow = 0;
 
         foreach ($xpath->query('//s:sheetData/s:row') as $row) {
+            /** @var DOMElement $row */
+            $number = (int) $row->getAttribute('r');
+            $number = $number > 0 ? $number : $nextRow + 1;
+            $nextRow = max($nextRow, $number);
+
             $cells = [];
 
             foreach ($xpath->query('./s:c', $row) as $c) {
@@ -112,6 +121,17 @@ class XlsxTableReader
                 $index = $this->columnIndex((string) $c->getAttribute('r'), count($cells));
                 $cells[$index] = $this->cellValue($xpath, $c, $shared);
             }
+
+            $grid[$number] = $cells;
+            $order[] = $number;
+        }
+
+        $this->spreadMerges($xpath, $grid);
+
+        $rows = [];
+
+        foreach ($order as $number) {
+            $cells = $grid[$number] ?? [];
 
             if (! $cells) {
                 $rows[] = [];
@@ -131,6 +151,50 @@ class XlsxTableReader
         }
 
         return $rows;
+    }
+
+    /**
+     * Нэгтгэсэн нүднүүдийн утгыг хамрах муж даяар тараана.
+     *
+     * Excel дээр «Захирамжийн огноо, дугаар» гэх мэт багана олон мөрийг
+     * хамарч нэгтгэгддэг. Утга нь зөвхөн зүүн дээд буланд бичигддэг тул
+     * бусад мөр нь хоосон орж ирдэг байв.
+     *
+     * @param  array<int, array<int, string>>  $grid
+     */
+    private function spreadMerges(DOMXPath $xpath, array &$grid): void
+    {
+        foreach ($xpath->query('//s:mergeCells/s:mergeCell') as $merge) {
+            /** @var DOMElement $merge */
+            $ref = (string) $merge->getAttribute('ref');
+
+            if (! preg_match('/^([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)$/i', $ref, $m)) {
+                continue;
+            }
+
+            $fromCol = $this->columnIndex($m[1].$m[2], 0);
+            $fromRow = (int) $m[2];
+            $toCol = $this->columnIndex($m[3].$m[4], 0);
+            $toRow = (int) $m[4];
+
+            $value = $grid[$fromRow][$fromCol] ?? '';
+
+            if (trim($value) === '') {
+                continue;
+            }
+
+            for ($r = $fromRow; $r <= $toRow; $r++) {
+                if (! array_key_exists($r, $grid)) {
+                    continue;
+                }
+
+                for ($c = $fromCol; $c <= $toCol; $c++) {
+                    if (trim($grid[$r][$c] ?? '') === '') {
+                        $grid[$r][$c] = $value;
+                    }
+                }
+            }
+        }
     }
 
     /**
