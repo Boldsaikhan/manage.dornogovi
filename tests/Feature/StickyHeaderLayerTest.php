@@ -60,10 +60,51 @@ class StickyHeaderLayerTest extends TestCase
             'js/composables/useStickyTableHead.js',
         ] as $path) {
             $source = file_get_contents(resource_path($path));
+            $layers = $this->stickyHeadLayers($source);
 
-            $this->assertStringContainsString('String(14 - index)', $source, $path);
-            $this->assertStringNotContainsString('String(30 - index)', $source, $path);
+            $this->assertNotEmpty($layers, "{$path}: наалдсан толгойн давхарга олдсонгүй.");
+
+            foreach ($layers as $layer) {
+                $this->assertLessThan(
+                    self::HEADER_LAYER,
+                    $layer,
+                    "{$path}: наалдсан толгой z-{$layer} нь толгойн самбарыг дарна.",
+                );
+            }
         }
+    }
+
+    /**
+     * Наалдсан толгойн суурь давхаргууд.
+     *
+     * Хуудаснууд `String(14 - index)` гэж шууд бичдэг бол хуваалцсан
+     * composable нь `baseZ` хувьсагчаар өгдөг — хоёуланг нь уншина.
+     *
+     * @return list<int>
+     */
+    private function stickyHeadLayers(string $source): array
+    {
+        $layers = [];
+
+        // String(14 - index)
+        preg_match_all('/String\(\s*(\d+)\s*-\s*index\s*\)/', $source, $direct, PREG_SET_ORDER);
+
+        foreach ($direct as $match) {
+            $layers[] = (int) $match[1];
+        }
+
+        // const baseZ = ... ? 19 : 16;
+        preg_match_all('/baseZ\s*=\s*([^;]+);/', $source, $vars, PREG_SET_ORDER);
+
+        foreach ($vars as $match) {
+            preg_match_all('/\d+/', $match[1], $numbers);
+
+            foreach ($numbers[0] as $number) {
+                $layers[] = (int) $number;
+            }
+        }
+
+        return $layers;
     }
 
     /**
