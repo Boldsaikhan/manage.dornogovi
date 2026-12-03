@@ -27,3 +27,6 @@ Thumbs.db
 /generate-vapid.php
 /storage/app/webpush-vapid.json
 /storage/app/vapid-keys.txt
+
+# Гараар тавьсан эх файлууд — хувь хүний мэдээлэлтэй тул git-д орохгүй.
+/file/

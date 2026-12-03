@@ -18,13 +18,14 @@ class TabularFileReader
     ) {}
 
     /**
+     * @param  string|null  $sheet Excel дээр уншина гэсэн хуудасны нэр.
      * @return array<int, array<int, string>>
      */
-    public function rows(string $path, string $extension): array
+    public function rows(string $path, string $extension, ?string $sheet = null): array
     {
         return match (strtolower($extension)) {
             'docx', 'docm' => $this->flatten($this->docx->tables($path)),
-            'xlsx', 'xlsm' => $this->xlsx->rows($path),
+            'xlsx', 'xlsm' => $this->xlsx->rows($path, $sheet),
             'pdf' => $this->pdf->rows($path),
             default => throw new RuntimeException('Зөвхөн Word (.docx), Excel (.xlsx), PDF файл дэмжинэ.'),
         };

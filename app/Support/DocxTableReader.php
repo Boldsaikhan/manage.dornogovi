@@ -33,9 +33,22 @@ class DocxTableReader
 
             foreach ($xpath->query('.//w:tr', $table) as $tr) {
                 $cells = [];
+                $previous = $rows === [] ? [] : $rows[count($rows) - 1];
 
-                foreach ($xpath->query('./w:tc', $tr) as $tc) {
-                    $cells[] = $this->cellText($xpath, $tc);
+                foreach ($xpath->query('./w:tc', $tr) as $index => $tc) {
+                    /** @var DOMElement $tc */
+                    $text = $this->cellText($xpath, $tc);
+
+                    /*
+                     * Босоо нэгтгэсэн нүд — утга нь зөвхөн эхний мөрөнд
+                     * бичигддэг. «Захирамжийн огноо, дугаар» багана олон
+                     * мөрийг хамардаг тул үргэлжлэл бүрд нь хуулна.
+                     */
+                    if ($text === '' && $this->continuesAbove($xpath, $tc)) {
+                        $text = (string) ($previous[$index] ?? '');
+                    }
+
+                    $cells[] = $text;
                 }
 
                 if ($cells) {
@@ -49,6 +62,17 @@ class DocxTableReader
         }
 
         return $tables;
+    }
+
+    /** Дээрх нүдний үргэлжлэл эсэх (w:vMerge, restart биш). */
+    private function continuesAbove(DOMXPath $xpath, DOMElement $tc): bool
+    {
+        foreach ($xpath->query('./w:tcPr/w:vMerge', $tc) as $merge) {
+            /** @var DOMElement $merge */
+            return $merge->getAttributeNS(self::W, 'val') !== 'restart';
+        }
+
+        return false;
     }
 
     private function documentXml(string $path): string
@@ -77,8 +101,13 @@ class DocxTableReader
         foreach ($xpath->query('.//w:p', $tc) as $p) {
             $line = [];
 
-            foreach ($xpath->query('.//w:t', $p) as $t) {
-                $line[] = $t->textContent;
+            /*
+             * Мөр таслагчийг (w:br) алгасвал «Дагвасамбуугийн» ба
+             * «Чинтогтох» хоёр нийлж нэг үг болдог байв.
+             */
+            foreach ($xpath->query('.//w:t|.//w:br|.//w:cr', $p) as $node) {
+                $line[] = $node->localName === 't' ? $node->textContent : "
+";
             }
 
             $line = trim((string) preg_replace('/[ \t]+/u', ' ', implode('', $line)));

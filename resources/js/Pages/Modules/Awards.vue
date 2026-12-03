@@ -982,6 +982,8 @@ const onImportFile = async (event) => {
         const form = new FormData();
         form.append('file', file);
         form.append('tab', props.tab);
+        // Нэг номонд Өргөмжлөл, Жуух хоёр хуудас байдаг — сонгосныг нь уншина.
+        form.append('subtype', props.subtype || '');
 
         const { data } = await window.axios.post(route('awards.import.preview'), form);
         importData.value = { ...data, file_name: file.name };
@@ -1175,7 +1177,7 @@ const confirmImport = () => {
                         type="button"
                         class="ui-icon-btn"
                         :disabled="importBusy"
-                        title="Excel файлаас оруулах"
+                        title="Excel, Word файлаас оруулах"
                         aria-label="Файлаас оруулах"
                         @click="pickImportFile"
                     >
@@ -1187,7 +1189,7 @@ const confirmImport = () => {
                         ref="importInput"
                         type="file"
                         class="hidden"
-                        accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        accept=".xlsx,.xlsm,.docx,.docm"
                         @change="onImportFile"
                     >
 

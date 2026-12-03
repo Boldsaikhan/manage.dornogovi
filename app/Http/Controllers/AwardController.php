@@ -249,17 +249,34 @@ class AwardController extends Controller
         $data = $request->validate([
             'file' => ['required', 'file', 'max:10240'],
             'tab' => ['nullable', 'string'],
+            'subtype' => ['nullable', 'string'],
         ]);
 
         $file = $data['file'];
         $extension = strtolower((string) $file->getClientOriginalExtension());
-        abort_unless(in_array($extension, ['xlsx', 'xlsm'], true), 422, 'Зөвхөн .xlsx файл дэмжинэ.');
+        // Хуучин оны бүртгэл Word хүснэгтээр хөтлөгдсөн тул .docx-ийг ч авна.
+        abort_unless(
+            in_array($extension, ['xlsx', 'xlsm', 'docx', 'docm'], true),
+            422,
+            'Зөвхөн Excel (.xlsx) эсвэл Word (.docx) файл дэмжинэ.',
+        );
 
         $tab = $this->normalizeTab((string) ($data['tab'] ?? 'state_high'));
         $path = $file->getRealPath();
         abort_unless(is_string($path) && is_file($path), 422, 'Файлыг уншиж чадсангүй.');
 
-        return response()->json($importer->preview($reader->rows($path, $extension), $this->columnsFor($tab)));
+        /*
+         * Нэг номонд «Өргөмжлөл», «Жуух» гэсэн хоёр хуудас байдаг.
+         * Сонгосон төрлийн нэртэй хуудсыг уншина — эс бөгөөс зөвхөн
+         * эхний хуудас орж, нөгөө хагас нь чимээгүй орхигддог.
+         */
+        $subtype = $this->normalizeSubtypeFilter($tab, (string) ($data['subtype'] ?? ''));
+        $sheet = $subtype !== '' ? (Award::SUBTYPES[$subtype] ?? null) : null;
+
+        return response()->json($importer->preview(
+            $reader->rows($path, $extension, $sheet),
+            $this->columnsFor($tab),
+        ));
     }
 
     public function importStore(Request $request, AwardImporter $importer): RedirectResponse
