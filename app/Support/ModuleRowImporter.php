@@ -70,7 +70,83 @@ class ModuleRowImporter
             $mapping[$name] = $found;
         }
 
+        return $this->matchLeftovers($mapping, $headers, $fields);
+    }
+
+    /**
+     * Үлдсэн талбаруудыг үгийн давхцлаар тааруулна.
+     *
+     * Excel-ийн толгой нь үргэлж системийн нэртэй яг таардаггүй:
+     * «Тухайн ажил, албан тушаалд ажилласан хугацаа /жилээр/» гэсэн
+     * толгой «Тухайн албан тушаалд ажилласан жил» талбартай үсэг
+     * үсгээрээ таарахгүй ч утгаараа нэг. Хоёулангийнх нь үгийг
+     * харьцуулж, хамгийн их давхцсаныг нь сонгоно.
+     *
+     * @param  array<string, int|null>  $mapping
+     * @param  list<string>  $headers
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<string, int|null>
+     */
+    private function matchLeftovers(array $mapping, array $headers, array $fields): array
+    {
+        $used = array_values(array_filter($mapping, fn ($index) => $index !== null));
+
+        foreach ($fields as $field) {
+            $name = (string) $field['name'];
+
+            if (($mapping[$name] ?? null) !== null) {
+                continue;
+            }
+
+            $wanted = $this->words((string) ($field['label'] ?? $name));
+
+            if ($wanted === []) {
+                continue;
+            }
+
+            $best = null;
+            $bestScore = 0.0;
+
+            foreach ($headers as $index => $header) {
+                if (in_array($index, $used, true)) {
+                    continue;
+                }
+
+                $have = $this->words((string) $header);
+
+                if ($have === []) {
+                    continue;
+                }
+
+                $shared = count(array_intersect($wanted, $have));
+                $score = $shared / max(count($wanted), count($have));
+
+                if ($score > $bestScore) {
+                    $bestScore = $score;
+                    $best = $index;
+                }
+            }
+
+            // Талаас илүү үг нь таарсан үед л итгэнэ.
+            if ($best !== null && $bestScore >= 0.5) {
+                $mapping[$name] = $best;
+                $used[] = $best;
+            }
+        }
+
         return $mapping;
+    }
+
+    /**
+     * Толгойг үг болгон задална — таслал, ташуу зураас, тоо хасагдана.
+     *
+     * @return list<string>
+     */
+    private function words(string $value): array
+    {
+        preg_match_all('/\p{L}{3,}/u', mb_strtolower($value), $matches);
+
+        return array_values(array_unique($matches[0] ?? []));
     }
 
     /**

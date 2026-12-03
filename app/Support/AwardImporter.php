@@ -52,10 +52,10 @@ class AwardImporter
                 continue;
             }
 
-            $payload = array_merge($defaults, array_filter(
+            $payload = $this->tidy(array_merge($defaults, array_filter(
                 $entry,
                 fn ($value) => $value !== null && $value !== '',
-            ));
+            )));
 
             if ($this->isBlankRow($payload)) {
                 continue;
@@ -129,6 +129,40 @@ class AwardImporter
         }
 
         return $created;
+    }
+
+    /**
+     * Word-ийн бүртгэлээс ирсэн нийлмэл нүднүүдийг цэгцэлнэ.
+     *
+     *  • «Овог нэр» нэг баганад бичигдсэн бол овог, нэр болгон салгана.
+     *  • Регистрийн нүдэнд ТТД зэрэг нэмэлт мөр байвал хасна.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function tidy(array $payload): array
+    {
+        $surname = trim((string) ($payload['surname'] ?? ''));
+        $given = trim((string) ($payload['given_name'] ?? ''));
+
+        if ($given === '' && $surname !== '') {
+            $parts = preg_split('/\s+/u', $surname, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+            if (count($parts) > 1) {
+                $payload['given_name'] = (string) array_pop($parts);
+                $payload['surname'] = implode(' ', $parts);
+            }
+        }
+
+        $register = trim((string) ($payload['register_no'] ?? ''));
+
+        if ($register !== '') {
+            // Эхний мөр нь регистр — доорх ТТД, тайлбар мөрийг хасна.
+            $first = preg_split('/[\r\n]+/u', $register)[0] ?? $register;
+            $payload['register_no'] = trim(preg_replace('/\s*ТТД\s*:.*$/ui', '', $first) ?? $first);
+        }
+
+        return $payload;
     }
 
     /**

@@ -18,7 +18,7 @@ class XlsxTableReader
     /**
      * @return array<int, array<int, string>>
      */
-    public function rows(string $path): array
+    public function rows(string $path, ?string $sheet = null): array
     {
         $zip = new ZipArchive;
 
@@ -28,14 +28,14 @@ class XlsxTableReader
         }
 
         $shared = $this->sharedStrings($zip);
-        $sheet = $this->firstSheetXml($zip);
+        $xml = $this->sheetXml($zip, $sheet);
         $zip->close();
 
-        if ($sheet === null) {
+        if ($xml === null) {
             throw new RuntimeException('Excel файлаас хуудас олдсонгүй.');
         }
 
-        return $this->parseSheet($sheet, $shared);
+        return $this->parseSheet($xml, $shared);
     }
 
     /**
@@ -69,26 +69,77 @@ class XlsxTableReader
         return $strings;
     }
 
-    private function firstSheetXml(ZipArchive $zip): ?string
+    /**
+     * Нэрээр нь хуудас сонгоно — олдохгүй бол эхний хуудас.
+     *
+     * Нэг номонд «Өргөмжлөл», «Жуух» гэсэн хоёр хуудас байдаг тул
+     * зөвхөн эхнийхийг нь уншвал нөгөө хагас нь чимээгүй алга болно.
+     */
+    private function sheetXml(ZipArchive $zip, ?string $wanted): ?string
     {
-        $names = [];
+        $files = [];
 
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $name = (string) $zip->getNameIndex($i);
 
             if (preg_match('#^xl/worksheets/sheet\d*\.xml$#', $name)) {
-                $names[] = $name;
+                $files[] = $name;
             }
         }
 
-        if (! $names) {
+        if (! $files) {
             return null;
         }
 
-        natsort($names);
-        $xml = $zip->getFromName((string) reset($names));
+        natsort($files);
+        $files = array_values($files);
+        $target = $files[0];
+
+        if (is_string($wanted) && trim($wanted) !== '') {
+            $index = $this->sheetIndexByName($zip, $wanted);
+
+            if ($index !== null && isset($files[$index])) {
+                $target = $files[$index];
+            }
+        }
+
+        $xml = $zip->getFromName($target);
 
         return $xml === false ? null : $xml;
+    }
+
+    /** Номын хуудсуудаас нэрээр нь дугаарыг нь олно (0-оос). */
+    private function sheetIndexByName(ZipArchive $zip, string $wanted): ?int
+    {
+        $workbook = $zip->getFromName('xl/workbook.xml');
+
+        if (! is_string($workbook)) {
+            return null;
+        }
+
+        if (! preg_match_all('/<sheet\b[^>]*\bname="([^"]*)"/u', $workbook, $matches)) {
+            return null;
+        }
+
+        $needle = $this->fold($wanted);
+
+        foreach ($matches[1] as $index => $name) {
+            $candidate = $this->fold(html_entity_decode($name, ENT_QUOTES | ENT_XML1, 'UTF-8'));
+
+            if ($candidate === $needle
+                || str_starts_with($candidate, $needle)
+                || str_starts_with($needle, $candidate)) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    /** Жижиг үсэг, зайгүй хэлбэр — «Жуух бичиг» ~ «Жуух». */
+    private function fold(string $value): string
+    {
+        return preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower(trim($value))) ?: '';
     }
 
     /**
