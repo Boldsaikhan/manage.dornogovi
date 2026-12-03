@@ -38,35 +38,35 @@ class GovernorHonorAwardImportTest extends TestCase
             'entries' => [
                 [
                     'year' => 2025, 'subtype' => 'orgomjol',
-                    'surname' => 'Буудай', 'given_name' => 'Энхтуяа',
-                    'register_no' => 'ЕН77041405', 'work_sector' => 'Хөдөө, аж ахуй',
-                    'job_title' => 'Эрдэнэ сумын малчин', 'total_years' => '29',
+                    'surname' => 'Жишээ', 'given_name' => 'Нэгдүгээр',
+                    'register_no' => 'АА90010111', 'work_sector' => 'Хөдөө, аж ахуй',
+                    'job_title' => 'Сумын малчин', 'total_years' => '29',
                     'order_ref' => 'А/137',
                 ],
                 [
                     'year' => 2025, 'subtype' => 'juukh',
-                    'surname' => 'Өлзийдоо', 'given_name' => 'Баярсайхан',
-                    'register_no' => 'ЕА60120311', 'order_ref' => 'А137',
+                    'surname' => 'Жишээ', 'given_name' => 'Хоёрдугаар',
+                    'register_no' => 'АА90010122', 'order_ref' => 'А137',
                 ],
                 // Эх бүртгэлд давхардсан мөр — хоёулаа орох ёстой.
                 [
                     'year' => 2024, 'subtype' => 'juukh',
-                    'surname' => 'Дашийн', 'given_name' => 'Дулам',
+                    'surname' => 'Жишээ', 'given_name' => 'Гуравдугаар',
                 ],
                 [
                     'year' => 2024, 'subtype' => 'juukh',
-                    'surname' => 'Дашийн', 'given_name' => 'Дулам',
+                    'surname' => 'Жишээ', 'given_name' => 'Гуравдугаар',
                 ],
                 // Нэртэйгээ зөрсөн ижил регистр — өөр хүн гэж үзнэ.
                 [
                     'year' => 2023, 'subtype' => 'juukh',
-                    'surname' => 'Бадрахын', 'given_name' => 'Мандах',
-                    'register_no' => 'ЕН49012002',
+                    'surname' => 'Жишээ', 'given_name' => 'Дөрөвдүгээр',
+                    'register_no' => 'АА90010133',
                 ],
                 [
                     'year' => 2023, 'subtype' => 'juukh',
-                    'surname' => 'Маамын', 'given_name' => 'Нямдорж',
-                    'register_no' => 'ЕН49012002',
+                    'surname' => 'Жишээ', 'given_name' => 'Тавдугаар',
+                    'register_no' => 'АА90010133',
                 ],
             ],
         ], JSON_UNESCAPED_UNICODE));
@@ -99,7 +99,7 @@ class GovernorHonorAwardImportTest extends TestCase
 
         $award = Award::query()->sole();
 
-        $this->assertSame('Энхтуяа', $award->given_name);
+        $this->assertSame('Нэгдүгээр', $award->given_name);
         $this->assertSame('А/137', $award->order_ref);
         $this->assertNotNull($award->age);
         $this->assertNotNull($award->gender);
@@ -109,14 +109,14 @@ class GovernorHonorAwardImportTest extends TestCase
     {
         $this->import(['--year' => 2024]);
 
-        $this->assertSame(2, Award::query()->where('surname', 'Дашийн')->count());
+        $this->assertSame(2, Award::query()->where('given_name', 'Гуравдугаар')->count());
     }
 
     public function test_one_register_on_two_people_stays_two_people(): void
     {
         $this->import(['--year' => 2023]);
 
-        $this->assertSame(2, Award::query()->where('register_no', 'ЕН49012002')->count());
+        $this->assertSame(2, Award::query()->where('register_no', 'АА90010133')->count());
     }
 
     public function test_running_twice_adds_nothing(): void
