@@ -17,6 +17,15 @@ return new class extends Migration
             return;
         }
 
+        /*
+         * Тест бүр цэвэр хүснэгтээс эхэлнэ — 476 мөр бодит өгөгдөл
+         * ачаалбал шагналын тестүүд өөрсдийн мөрөө олохоо больдог.
+         * Тушаалыг нь ImportStateHighAwardsCommandTest тусад нь шалгана.
+         */
+        if (app()->runningUnitTests()) {
+            return;
+        }
+
         $path = database_path('data/state_high_awards_2024.json');
 
         if (! is_file($path)) {
