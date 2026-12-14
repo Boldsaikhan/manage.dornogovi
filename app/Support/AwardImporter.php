@@ -9,6 +9,16 @@ use App\Models\Award;
  */
 class AwardImporter
 {
+    /** Бөглөх горимд хөндөж болох талбарууд. */
+    private const FILLABLE = [
+        'received_award', 'award_date', 'resolution_number',
+        'nominated_award', 'last_award', 'last_award_date',
+        'supporting_org', 'forwarded_on', 'forwarded_letter_no',
+        'work_sector', 'profession', 'job_title', 'position',
+        'total_years', 'position_years', 'years_in_country',
+        'order_ref', 'award_note', 'notes',
+    ];
+
     public function __construct(private readonly ModuleRowImporter $rows) {}
 
     /**
@@ -129,6 +139,144 @@ class AwardImporter
         }
 
         return $created;
+    }
+
+    /**
+     * Шинээр нэмэхгүй — байгаа бүртгэлийн хоосон талбарыг бөглөнө.
+     *
+     * Гардуулах жагсаалт зэрэг эх сурвалжаас ирсэн мөрийг системд
+     * байгаа хүнтэй нь регистрээр, эс бөгөөс овог нэрээр нь тулгана.
+     * Нэр давхардсан бол аль нь болох нь тодорхойгүй тул хөндөхгүй.
+     *
+     * @param  list<array<string, mixed>>  $entries
+     * @param  array{category: string, subtype?: string|null}  $defaults
+     * @return array{filled: int, skipped: int, missing: int}
+     */
+    public function fill(array $entries, array $defaults): array
+    {
+        $names = app(AwardNameNormalizer::class);
+        $index = $this->indexOf((string) $defaults['category']);
+        $filled = 0;
+        $skipped = 0;
+        $missing = 0;
+
+        foreach (array_values($entries) as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $entry = $this->tidy(array_filter(
+                $entry,
+                fn ($value) => $value !== null && $value !== '',
+            ));
+
+            $award = $this->findExisting($entry, $index);
+
+            if ($award === null) {
+                $missing++;
+
+                continue;
+            }
+
+            $changed = false;
+
+            foreach (self::FILLABLE as $field) {
+                $value = trim((string) ($entry[$field] ?? ''));
+
+                // Байгаа утгыг дарж бичихгүй — зөвхөн хоосныг нөхнө.
+                if ($value === '' || trim((string) $award->{$field}) !== '') {
+                    continue;
+                }
+
+                if (in_array($field, ['nominated_award', 'received_award', 'award_name'], true)) {
+                    $value = (string) $names->canonicalize($value);
+                }
+
+                $award->{$field} = $value;
+                $changed = true;
+            }
+
+            if (! $changed) {
+                $skipped++;
+
+                continue;
+            }
+
+            $award->save();
+            $filled++;
+        }
+
+        return ['filled' => $filled, 'skipped' => $skipped, 'missing' => $missing];
+    }
+
+    /**
+     * Тухайн табын бүртгэлийг регистр, нэрээр нь индекслэнэ.
+     *
+     * Харьцуулалтыг PHP талд хийнэ: SQLite-ийн LOWER() кирилл үсгийг
+     * жижигрүүлдэггүй тул SQL дээр тулгавал нэр таарахгүй байв.
+     *
+     * @return array{register: array<string, Award>, name: array<string, list<Award>>}
+     */
+    private function indexOf(string $category): array
+    {
+        $register = [];
+        $name = [];
+
+        Award::query()
+            ->where('category', $category)
+            ->orderBy('id')
+            ->each(function (Award $award) use (&$register, &$name) {
+                $key = $this->fold((string) $award->register_no);
+
+                if ($key !== '') {
+                    $register[$key] = $award;
+                }
+
+                $person = $this->fold((string) $award->surname).'|'.$this->fold((string) $award->given_name);
+
+                if ($person !== '|') {
+                    $name[$person][] = $award;
+                }
+            });
+
+        return ['register' => $register, 'name' => $name];
+    }
+
+    /**
+     * Системд байгаа бүртгэлийг олно.
+     *
+     * @param  array<string, mixed>  $entry
+     * @param  array{register: array<string, Award>, name: array<string, list<Award>>}  $index
+     */
+    private function findExisting(array $entry, array $index): ?Award
+    {
+        $raw = trim((string) ($entry['register_no'] ?? ''));
+
+        if ($raw !== '') {
+            $parsed = MongolianRegister::parse($raw, (int) date('Y'));
+            $key = $this->fold($parsed['register'] ?? $raw);
+
+            if ($key !== '' && isset($index['register'][$key])) {
+                return $index['register'][$key];
+            }
+        }
+
+        $person = $this->fold((string) ($entry['surname'] ?? ''))
+            .'|'.$this->fold((string) ($entry['given_name'] ?? ''));
+
+        if ($person === '|') {
+            return null;
+        }
+
+        $matches = $index['name'][$person] ?? [];
+
+        // Нэр давхардсан бол аль нь болох нь тодорхойгүй — хөндөхгүй.
+        return count($matches) === 1 ? $matches[0] : null;
+    }
+
+    private function fold(string $value): string
+    {
+        return mb_strtolower(trim($value));
     }
 
     /**
