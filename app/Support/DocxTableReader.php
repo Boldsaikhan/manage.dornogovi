@@ -20,6 +20,22 @@ class DocxTableReader
      */
     public function tables(string $path): array
     {
+        return array_map(
+            static fn (array $section) => $section['rows'],
+            $this->sections($path),
+        );
+    }
+
+    /**
+     * Хүснэгт бүрийг түүний өмнөх гарчигтай нь хамт буцаана.
+     *
+     * Нэг Word файлд «Жуух бичиг», «Өргөмжлөл» хоёр бүртгэл зэрэг
+     * байдаг тул аль нь болохыг гарчгаар нь л ялгаж чадна.
+     *
+     * @return array<int, array{headings: list<string>, rows: array<int, array<int, string>>}>
+     */
+    public function sections(string $path): array
+    {
         $dom = new DOMDocument;
         $dom->loadXML($this->documentXml($path), LIBXML_NOENT | LIBXML_NONET);
 
@@ -29,6 +45,7 @@ class DocxTableReader
         $tables = [];
 
         foreach ($xpath->query('//w:tbl') as $table) {
+            $headings = $this->headingsBefore($table);
             $rows = [];
 
             foreach ($xpath->query('.//w:tr', $table) as $tr) {
@@ -57,11 +74,44 @@ class DocxTableReader
             }
 
             if ($rows) {
-                $tables[] = $rows;
+                $tables[] = ['headings' => $headings, 'rows' => $rows];
             }
         }
 
         return $tables;
+    }
+
+    /**
+     * Хүснэгтийн өмнөх догол мөрүүд — ойрхоноос нь эхэлж.
+     *
+     * Жинхэнэ гарчиг нь хүснэгтэд хамгийн ойр байдаг. Түүнээс дээш
+     * журмын тайлбар бичвэрт хоёр шагналын нэр хоёулаа дурдагддаг тул
+     * зайг нь харгалзах ёстой.
+     *
+     * @return list<string>
+     */
+    private function headingsBefore(DOMElement $table): array
+    {
+        $lines = [];
+        $node = $table->previousSibling;
+
+        while ($node !== null && count($lines) < 6) {
+            if ($node instanceof DOMElement && $node->localName === 'tbl') {
+                break;
+            }
+
+            if ($node instanceof DOMElement && $node->localName === 'p') {
+                $text = trim($node->textContent);
+
+                if ($text !== '') {
+                    $lines[] = $text;
+                }
+            }
+
+            $node = $node->previousSibling;
+        }
+
+        return $lines;
     }
 
     /** Дээрх нүдний үргэлжлэл эсэх (w:vMerge, restart биш). */
