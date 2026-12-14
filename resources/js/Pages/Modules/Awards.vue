@@ -58,6 +58,11 @@ const importBusy = ref(false);
 const importData = ref(null);
 /** «Бөглөх» горим — шинэ мөр нэмэхгүй, байгаагийнх нь хоосныг нөхнө. */
 const importFillMode = ref(false);
+/**
+ * Аль онд оруулах. Хуудасны оны жагсаалтад бүртгэлтэй он л гардаг тул
+ * хуучин оны бүртгэл оруулахад энд бичнэ.
+ */
+const importYear = ref(new Date().getFullYear());
 
 /**
  * Засварлах мөрүүд.
@@ -990,6 +995,7 @@ const onImportFile = async (event) => {
 
         const { data } = await window.axios.post(route('awards.import.preview'), form);
         importData.value = { ...data, file_name: file.name };
+        importYear.value = Number(props.year) || new Date().getFullYear();
         remapImport();
     } catch (err) {
         alert(
@@ -1062,7 +1068,7 @@ const confirmImport = () => {
     router.post(route('awards.import.store'), {
         tab: props.tab,
         subtype: props.subtype || null,
-        year: props.year || new Date().getFullYear(),
+        year: Number(importYear.value) || new Date().getFullYear(),
         mode: importFillMode.value ? 'fill' : 'create',
         entries: importData.value.entries,
     }, {
@@ -1578,6 +1584,26 @@ const confirmImport = () => {
                     <h2 class="ui-title">Файлаас оруулах</h2>
                     <p class="ui-subtitle">
                         {{ importData.file_name }} — {{ importData.total }} мөр олдлоо.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-end gap-3">
+                    <label class="w-28">
+                        <span class="ui-label">Он</span>
+                        <input
+                            v-model="importYear"
+                            type="number"
+                            min="1990"
+                            max="2100"
+                            class="ui-input !py-1 text-sm"
+                        >
+                    </label>
+                    <p class="ui-subtitle mb-1">
+                        Төрөл:
+                        <span class="font-semibold text-slate-700">
+                            {{ subtypes.find((s) => s.value === subtype)?.label || 'бүгд' }}
+                        </span>
+                        — файлын аль хуудас, хүснэгтийг уншихыг энэ шийднэ.
                     </p>
                 </div>
 
