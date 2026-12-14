@@ -44,6 +44,57 @@ class AwardRegisterImportShapeTest extends TestCase
         $this->assertNull($mapping['position_years']);
     }
 
+    public function test_a_differently_named_award_column_is_recognised(): void
+    {
+        $fields = [
+            ['name' => 'register_no', 'label' => 'Регистрийн дугаар'],
+            [
+                'name' => 'received_award',
+                'label' => 'Шагналын төрөл',
+                'aliases' => ['Авах шагнал', 'Авсан шагнал'],
+            ],
+        ];
+
+        $mapping = app(ModuleRowImporter::class)
+            ->guessMapping(['Регистрийн дугаар', 'Авах шагнал'], $fields);
+
+        $this->assertSame(0, $mapping['register_no']);
+        $this->assertSame(1, $mapping['received_award']);
+    }
+
+    public function test_a_short_header_does_not_match_a_long_label(): void
+    {
+        $fields = [
+            ['name' => 'position', 'label' => 'Ажил, албан тушаал, өндөр настан бол үндсэн харьяалал'],
+        ];
+
+        // «Нас» нь урт нэрний дотор байгаа ч өөр багана.
+        $mapping = app(ModuleRowImporter::class)->guessMapping(['Нас'], $fields);
+
+        $this->assertNull($mapping['position']);
+    }
+
+    public function test_rows_survive_when_the_first_column_is_missing(): void
+    {
+        $importer = app(ModuleRowImporter::class);
+        $fields = [
+            ['name' => 'nominated_award', 'label' => 'Өргөн мэдүүлсэн шагналын төрөл'],
+            ['name' => 'surname', 'label' => 'Овог'],
+            ['name' => 'register_no', 'label' => 'Регистрийн дугаар'],
+        ];
+
+        $analysed = $importer->analyse([
+            ['Овог', 'Регистрийн дугаар'],
+            ['Жишээ', 'АА90010111'],
+        ], $fields);
+
+        $entries = $importer->build($analysed['rows'], $analysed['mapping'], $fields);
+
+        // Эхний талбар хоосон ч мөр хадгалагдана.
+        $this->assertCount(1, $entries);
+        $this->assertSame('Жишээ', $entries[0]['surname']);
+    }
+
     public function test_a_combined_name_column_is_split_on_import(): void
     {
         $user = User::factory()->create(['is_admin' => true]);

@@ -338,6 +338,8 @@ class AwardImporter
                 'name' => $field,
                 'label' => $this->heading($column),
                 'type' => $type,
+                // Эх файлд өөрөөр нэрлэгдсэн байж болох толгойнууд.
+                'aliases' => array_values((array) ($column['aliases'] ?? [])),
             ];
         }
 

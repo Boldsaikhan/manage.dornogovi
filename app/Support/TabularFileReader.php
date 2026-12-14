@@ -90,7 +90,29 @@ class TabularFileReader
             }
         }
 
-        return $this->flatten(array_column($candidates, 'rows'));
+        /*
+         * Таарах гарчиг олдсонгүй. Word-д нэг бүртгэл олон хуудсанд
+         * тасарч, хэд хэдэн хүснэгт болдог тул тэднийг нийлүүлэх ёстой.
+         * Гэхдээ зэрэгцээ байгаа өөр зориулалтын хүснэгтийг (жишээ нь
+         * дүнгийн хураангуй) оруулж болохгүй — хамгийн урт хүснэгттэй
+         * ижил баганатайг нь л авна.
+         */
+        $longest = $candidates[0];
+
+        foreach ($candidates as $section) {
+            if (count($section['rows']) > count($longest['rows'])) {
+                $longest = $section;
+            }
+        }
+
+        $width = count($longest['rows'][0] ?? []);
+
+        $same = array_values(array_filter(
+            $candidates,
+            static fn (array $section) => count($section['rows'][0] ?? []) === $width,
+        ));
+
+        return $this->flatten(array_column($same, 'rows'));
     }
 
     /** Жижиг үсэг, зайгүй хэлбэр — «Жуух Бичиг» ~ «жуух». */

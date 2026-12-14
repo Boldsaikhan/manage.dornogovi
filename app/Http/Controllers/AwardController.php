@@ -735,6 +735,8 @@ class AwardController extends Controller
                     'input' => 'award_type',
                     'group' => 'Авсан шагнал',
                     'width' => '7rem',
+                    // Гардуулах жагсаалтад «Авах шагнал» гэж бичигддэг.
+                    'aliases' => ['Авах шагнал', 'Авсан шагнал', 'Хүртэх шагнал'],
                 ],
                 [
                     'key' => 'award_date_display',

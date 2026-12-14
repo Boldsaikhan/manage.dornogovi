@@ -47,19 +47,34 @@ class ModuleRowImporter
 
         foreach ($fields as $field) {
             $name = (string) $field['name'];
-            $candidate = $this->normalize((string) ($field['label'] ?? $name));
+
+            /*
+             * Нэр нь эхлээд өөрийнх нь толгойгоор, дараа нь эх файлд
+             * тохиолддог өөр нэрүүдээр («Авах шагнал» ~ «Шагналын
+             * төрөл») тааруулна.
+             */
+            $candidates = array_map(
+                fn ($label) => $this->normalize((string) $label),
+                array_merge([$field['label'] ?? $name], (array) ($field['aliases'] ?? [])),
+            );
 
             $found = null;
 
-            foreach ($normalized as $index => $header) {
-                if ($header === '' || in_array($index, $used, true)) {
+            foreach ($candidates as $candidate) {
+                if ($candidate === '') {
                     continue;
                 }
 
-                if ($header === $candidate || str_contains($header, $candidate) || str_contains($candidate, $header)) {
-                    $found = $index;
+                foreach ($normalized as $index => $header) {
+                    if ($header === '' || in_array($index, $used, true)) {
+                        continue;
+                    }
 
-                    break;
+                    if ($header === $candidate || $this->contains($header, $candidate) || $this->contains($candidate, $header)) {
+                        $found = $index;
+
+                        break 2;
+                    }
                 }
             }
 
@@ -160,7 +175,6 @@ class ModuleRowImporter
      */
     public function build(array $rows, array $mapping, array $fields): array
     {
-        $primary = $fields[0]['name'] ?? null;
         $out = [];
 
         foreach ($rows as $row) {
@@ -174,7 +188,17 @@ class ModuleRowImporter
                 $entry[$name] = $this->castValue($raw, $field);
             }
 
-            if ($primary !== null && trim((string) ($entry[$primary] ?? '')) === '') {
+            /*
+             * Нэг ч талбар бөглөгдөөгүй мөрийг л хаяна. Урьд нь эхний
+             * баганыг заавал шаарддаг байсан тул эх файлд тэр багана
+             * байхгүй бол бүх мөр алга болдог байв.
+             */
+            $filled = array_filter(
+                $entry,
+                static fn ($value) => trim((string) $value) !== '',
+            );
+
+            if ($filled === []) {
                 continue;
             }
 
@@ -225,7 +249,18 @@ class ModuleRowImporter
      */
     private function findHeaderRow(array $rows, array $fields): ?int
     {
-        $labels = array_map(fn ($f) => $this->normalize((string) ($f['label'] ?? $f['name'])), $fields);
+        $labels = [];
+
+        foreach ($fields as $field) {
+            // Нэр, өөр нэрс хоёуланг нь толгой таних үед харгалзана.
+            foreach (array_merge([$field['label'] ?? $field['name']], (array) ($field['aliases'] ?? [])) as $label) {
+                $normalized = $this->normalize((string) $label);
+
+                if ($normalized !== '') {
+                    $labels[] = $normalized;
+                }
+            }
+        }
 
         foreach (array_slice($rows, 0, 10, true) as $index => $row) {
             $hits = 0;
@@ -233,8 +268,16 @@ class ModuleRowImporter
             foreach ($row as $cell) {
                 $cell = $this->normalize((string) $cell);
 
-                if ($cell !== '' && in_array($cell, $labels, true)) {
-                    $hits++;
+                if ($cell === '') {
+                    continue;
+                }
+
+                foreach ($labels as $label) {
+                    if ($cell === $label || $this->contains($cell, $label)) {
+                        $hits++;
+
+                        break;
+                    }
                 }
             }
 
@@ -244,6 +287,17 @@ class ModuleRowImporter
         }
 
         return null;
+    }
+
+    /**
+     * Богино үг санамсаргүй таарахаас сэргийлнэ.
+     *
+     * «Нас» гэсэн толгой нь «…өндөр настан бол…» гэсэн урт нэрний
+     * дотор багтдаг тул гурван үсэгтэй таарц итгэл төрүүлэхгүй.
+     */
+    private function contains(string $haystack, string $needle): bool
+    {
+        return mb_strlen($needle) >= 4 && str_contains($haystack, $needle);
     }
 
     private function normalize(string $value): string
