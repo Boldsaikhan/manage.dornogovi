@@ -56,6 +56,8 @@ const stepping = ref(false);
 const importInput = ref(null);
 const importBusy = ref(false);
 const importData = ref(null);
+/** «Бөглөх» горим — шинэ мөр нэмэхгүй, байгаагийнх нь хоосныг нөхнө. */
+const importFillMode = ref(false);
 
 /**
  * Засварлах мөрүүд.
@@ -1028,6 +1030,26 @@ const remapImport = () => {
 
 const closeImport = () => {
     importData.value = null;
+    importFillMode.value = false;
+};
+
+/** Баганыг гараар тааруулаад мөрүүдийг дахин барина. */
+const setImportColumn = (field, value) => {
+    if (! importData.value) {
+        return;
+    }
+
+    const index = value === '' ? null : Number(value);
+
+    // Нэг багана хоёр талбарт орохгүй.
+    Object.keys(importData.value.mapping).forEach((other) => {
+        if (other !== field && importData.value.mapping[other] === index) {
+            importData.value.mapping[other] = null;
+        }
+    });
+
+    importData.value.mapping[field] = index;
+    remapImport();
 };
 
 const confirmImport = () => {
@@ -1041,6 +1063,7 @@ const confirmImport = () => {
         tab: props.tab,
         subtype: props.subtype || null,
         year: props.year || new Date().getFullYear(),
+        mode: importFillMode.value ? 'fill' : 'create',
         entries: importData.value.entries,
     }, {
         preserveScroll: true,
@@ -1552,10 +1575,49 @@ const confirmImport = () => {
         <Modal :show="!!importData" max-width="4xl" @close="closeImport">
             <div v-if="importData" class="ui-card-pad space-y-4">
                 <div>
-                    <h2 class="ui-title">Excel-ээс оруулах</h2>
+                    <h2 class="ui-title">Файлаас оруулах</h2>
                     <p class="ui-subtitle">
                         {{ importData.file_name }} — {{ importData.total }} мөр олдлоо.
                     </p>
+                </div>
+
+                <label class="flex items-start gap-2 rounded-xl bg-slate-50 p-3">
+                    <input
+                        v-model="importFillMode"
+                        type="checkbox"
+                        class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-navy-600 focus:ring-brand-navy-500"
+                    >
+                    <span class="text-xs text-slate-600">
+                        <span class="font-semibold text-slate-800">Байгаа бүртгэлийг бөглөх</span> —
+                        шинэ хүн нэмэхгүй. Файл дахь хүнийг регистрээр, эс бөгөөс овог нэрээр нь
+                        системд байгаатай нь тулгаж, зөвхөн хоосон талбарыг нь нөхнө.
+                    </span>
+                </label>
+
+                <!-- Багана тааруулах — толгойн нэр таарахгүй үед гараар сонгоно. -->
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <label
+                        v-for="(label, field) in importData.fields"
+                        :key="`im-${field}`"
+                        class="min-w-0"
+                    >
+                        <span class="ui-label ui-clamp-1">{{ label }}</span>
+                        <select
+                            class="ui-input !py-1 text-xs"
+                            :value="importData.mapping[field] === null || importData.mapping[field] === undefined
+                                ? '' : String(importData.mapping[field])"
+                            @change="setImportColumn(field, $event.target.value)"
+                        >
+                            <option value="">—</option>
+                            <option
+                                v-for="(header, index) in importData.headers"
+                                :key="`io-${field}-${index}`"
+                                :value="String(index)"
+                            >
+                                {{ header || `Багана ${index + 1}` }}
+                            </option>
+                        </select>
+                    </label>
                 </div>
                 <div class="max-h-64 overflow-auto rounded-xl border border-slate-200">
                     <table class="ui-table w-full text-xs">
@@ -1591,7 +1653,9 @@ const confirmImport = () => {
                         :disabled="importBusy || !importData.total"
                         @click="confirmImport"
                     >
-                        {{ importBusy ? 'Оруулж байна…' : `${importData.total} мөр оруулах` }}
+                        {{ importBusy
+                            ? (importFillMode ? 'Бөглөж байна…' : 'Оруулж байна…')
+                            : `${importData.total} мөр ${importFillMode ? 'бөглөх' : 'оруулах'}` }}
                     </button>
                 </div>
             </div>

@@ -109,15 +109,6 @@ class FillReceivedAwardsTest extends TestCase
         $this->assertSame('Хөдөлмөрийн хүндэт медаль', $award->fresh()->received_award);
     }
 
-    public function test_force_overwrites_what_is_there(): void
-    {
-        $award = $this->award(['received_award' => 'Хөдөлмөрийн хүндэт медаль']);
-
-        $this->fill(['--write' => true, '--force' => true]);
-
-        $this->assertSame('Алтан гадас одон', $award->fresh()->received_award);
-    }
-
     public function test_a_person_from_another_tab_is_not_touched(): void
     {
         $award = $this->award(['category' => 'governor_honor']);

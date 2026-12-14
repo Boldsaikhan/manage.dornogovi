@@ -2,10 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Award;
-use App\Support\AwardNameNormalizer;
+use App\Support\AwardImporter;
 use App\Support\DocxTableReader;
-use App\Support\MongolianRegister;
 use App\Support\TabularFileReader;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -20,20 +18,20 @@ use Illuminate\Support\Facades\DB;
  * эс бөгөөс овог нэрээр нь тулгана. **Шинэ хүн нэмэхгүй** — зөвхөн
  * одоо байгаа мөрийн хоосон «Шагналын төрөл»-ийг бөглөнө.
  *
+ * Бөглөгдсөн талбарыг дарж бичихгүй — зөвхөн хоосныг нь нөхнө.
  * Аюулгүйн үүднээс анхдагчаар юу ч бичихгүй: `--write` өгөх хүртэл
- * зөвхөн тоо, жишээг харуулна.
+ * зөвхөн тоог харуулна.
  */
 class FillReceivedAwards extends Command
 {
     protected $signature = 'awards:fill-received
                             {--dir=file/turiindeed : Жагсаалтын файлууд байгаа хавтас}
                             {--category=state_high : Аль таб руу тулгах}
-                            {--write : Үнэхээр бичих (үгүй бол зөвхөн харуулна)}
-                            {--force : Бөглөгдсөн шагналыг ч дарж бичих}';
+                            {--write : Үнэхээр бичих (үгүй бол зөвхөн харуулна)}';
 
     protected $description = 'Шагнал гардуулах жагсаалтаас «Авсан шагнал»-ыг бөглөх';
 
-    public function handle(TabularFileReader $reader, DocxTableReader $docx, AwardNameNormalizer $names): int
+    public function handle(TabularFileReader $reader, DocxTableReader $docx, AwardImporter $importer): int
     {
         $dir = (string) $this->option('dir');
 
@@ -58,51 +56,41 @@ class FillReceivedAwards extends Command
             return self::SUCCESS;
         }
 
-        $filled = 0;
-        $already = 0;
-        $missing = [];
+        /*
+         * Тулгах, бөглөх ажлыг импортын нэг л логик гүйцэтгэнэ —
+         * цэснээс оруулахтай яг ижил дүрмээр ажиллана.
+         */
+        $entries = array_map(static function (array $person): array {
+            $parts = preg_split('/\s+/u', trim($person['full_name']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $given = count($parts) > 1 ? (string) array_pop($parts) : '';
 
-        DB::transaction(function () use ($people, $names, &$filled, &$already, &$missing) {
-            foreach ($people as $person) {
-                $award = $this->match($person);
+            return [
+                'surname' => implode(' ', $parts),
+                'given_name' => $given,
+                'register_no' => $person['register'],
+                'received_award' => $person['award'],
+            ];
+        }, $people);
 
-                if ($award === null) {
-                    $missing[] = $person['full_name'];
+        if (! $this->option('write')) {
+            $this->newLine();
+            $this->info(sprintf('%d мөр уншлаа. Юу ч бичээгүй.', count($entries)));
+            $this->comment('Бодитоор хийхийн тулд --write нэмнэ үү.');
 
-                    continue;
-                }
+            return self::SUCCESS;
+        }
 
-                if (trim((string) $award->received_award) !== '' && ! $this->option('force')) {
-                    $already++;
-
-                    continue;
-                }
-
-                $filled++;
-
-                if ($this->option('write')) {
-                    $award->received_award = $names->canonicalize($person['award']);
-                    $award->save();
-                }
-            }
-        });
+        $result = DB::transaction(fn () => $importer->fill($entries, [
+            'category' => (string) $this->option('category'),
+        ]));
 
         $this->newLine();
         $this->info(sprintf(
-            '%s %d мөр, аль хэдийн бөглөгдсөн %d, системд олдоогүй %d.',
-            $this->option('write') ? 'Бөглөсөн' : 'Бөглөх байсан',
-            $filled,
-            $already,
-            count($missing),
+            'Бөглөсөн %d мөр, өөрчлөлтгүй %d, системд олдоогүй %d.',
+            $result['filled'],
+            $result['skipped'],
+            $result['missing'],
         ));
-
-        foreach (array_slice($missing, 0, 15) as $name) {
-            $this->line('  олдсонгүй: '.$name);
-        }
-
-        if (! $this->option('write')) {
-            $this->comment('Юу ч бичээгүй. Бодитоор хийхийн тулд --write нэмнэ үү.');
-        }
 
         return self::SUCCESS;
     }
@@ -235,51 +223,6 @@ class FillReceivedAwards extends Command
         }
 
         return $columns;
-    }
-
-    /**
-     * Системд байгаа бүртгэлийг олно — эхлээд регистрээр, дараа нь нэрээр.
-     *
-     * @param  array{full_name: string, register: string, award: string}  $person
-     */
-    private function match(array $person): ?Award
-    {
-        $category = (string) $this->option('category');
-        $register = trim($person['register']);
-
-        if ($register !== '') {
-            $parsed = MongolianRegister::parse($register, (int) date('Y'));
-            $value = $parsed['register'] ?? $register;
-
-            $found = Award::query()
-                ->where('category', $category)
-                ->where('register_no', $value)
-                ->orderByDesc('id')
-                ->first();
-
-            if ($found !== null) {
-                return $found;
-            }
-        }
-
-        $parts = preg_split('/\s+/u', trim($person['full_name']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-
-        if (count($parts) < 2) {
-            return null;
-        }
-
-        $given = (string) array_pop($parts);
-        $surname = implode(' ', $parts);
-
-        $matches = Award::query()
-            ->where('category', $category)
-            ->whereRaw('LOWER(surname) = ?', [mb_strtolower($surname)])
-            ->whereRaw('LOWER(given_name) = ?', [mb_strtolower($given)])
-            ->orderByDesc('id')
-            ->get();
-
-        // Нэр давхардсан бол аль нь болох нь тодорхойгүй — гар аргаар шийднэ.
-        return $matches->count() === 1 ? $matches->first() : null;
     }
 
     private function clean(string $value): string

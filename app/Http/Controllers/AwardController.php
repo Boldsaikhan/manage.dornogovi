@@ -287,6 +287,7 @@ class AwardController extends Controller
             'tab' => ['required', 'string'],
             'subtype' => ['nullable', 'string'],
             'year' => ['nullable', 'integer', 'min:1990', 'max:2100'],
+            'mode' => ['nullable', 'in:create,fill'],
             'entries' => ['required', 'array', 'max:400'],
             'entries.*' => ['array'],
         ]);
@@ -294,6 +295,38 @@ class AwardController extends Controller
         $tab = $this->normalizeTab($data['tab']);
         $subtype = $this->normalizeSubtypeFilter($tab, (string) ($data['subtype'] ?? ''));
         $year = $this->normalizeYear($data['year'] ?? null) ?? (int) date('Y');
+
+        /*
+         * «Бөглөх» горим — шинэ мөр нэмэхгүй, системд байгаа хүний
+         * хоосон талбарыг л нөхнө. Гардуулах жагсаалт зэрэг эх
+         * сурвалжаас «Авсан шагнал»-ыг бөглөхөд хэрэглэнэ.
+         */
+        if (($data['mode'] ?? 'create') === 'fill') {
+            $result = $importer->fill($data['entries'], ['category' => $tab]);
+
+            AuditLog::record(
+                modelType: self::MODULE,
+                modelId: null,
+                action: 'filled',
+                scope: $tab,
+                label: Award::CATEGORIES[$tab] ?? $tab,
+                summary: sprintf('Файлаас %d мөр бөглөгдлөө.', $result['filled']),
+                changes: $result,
+            );
+
+            return redirect()
+                ->route('awards.index', array_filter([
+                    'tab' => $tab,
+                    'subtype' => $subtype !== '' ? $subtype : null,
+                    'year' => $year,
+                ]))
+                ->with('success', sprintf(
+                    '%d мөр бөглөлөө. Өөрчлөлтгүй %d, системд олдоогүй %d.',
+                    $result['filled'],
+                    $result['skipped'],
+                    $result['missing'],
+                ));
+        }
 
         ModuleOwnScope::assertCanCreate($request->user(), self::MODULE, [
             'category' => $tab,
