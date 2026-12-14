@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { router, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Modal from '@/Components/Modal.vue';
+import DateTextInput from '@/Components/DateTextInput.vue';
 import RegisterNoInput from '@/Components/RegisterNoInput.vue';
 import SheetCell from '@/Components/SheetCell.vue';
 import TableScrollViewport from '@/Components/TableScrollViewport.vue';
@@ -1435,6 +1436,13 @@ const confirmImport = () => {
                                     :editable="true"
                                     :nowrap="!!col.nowrap"
                                     placeholder="Байгууллага сонгох"
+                                    @commit="(v) => saveField(row.id, fieldFor(col), v)"
+                                />
+
+                                <DateTextInput
+                                    v-else-if="isEditable(col, row.id) && drafts[row.id] && col.input === 'date'"
+                                    v-model="drafts[row.id][fieldFor(col)]"
+                                    :editable="true"
                                     @commit="(v) => saveField(row.id, fieldFor(col), v)"
                                 />
 
