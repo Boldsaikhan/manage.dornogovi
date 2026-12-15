@@ -525,6 +525,34 @@
         @apply grid min-h-0 flex-1 basis-0 overflow-hidden;
     }
 
+    /*
+     * Хуудас гарч ирэх үеийн хөдөлгөөн.
+     *
+     * fill-mode нь `backwards` — эхлэхээс өмнө л эхний төлөвийг
+     * хэрэглэнэ. Дууссаны дараа transform огт үлдэхгүй тул хүснэгтийн
+     * наалдсан толгой хэвийн ажиллана.
+     */
+    .ui-page-enter {
+        animation: ui-page-in 0.28s ease-out backwards;
+    }
+
+    @keyframes ui-page-in {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ui-page-enter {
+            animation: none;
+        }
+    }
+
     /* Зөөлөн гарч, зөөлөн алга болно. */
     .ui-fade-enter-active,
     .ui-fade-leave-active {
