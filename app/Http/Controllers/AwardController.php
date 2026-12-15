@@ -735,6 +735,8 @@ class AwardController extends Controller
                     'nowrap' => true,
                     'width' => '4.5rem',
                     'hint' => 'Шагнал/огноо/дугаар аль нэг бөглөгдсөн бол авсан',
+                    // Бичиж биш, сонгож шүүнэ — «а» гэхэд хоёулаа таардаг байв.
+                    'filter_options' => ['авсан', 'аваагүй'],
                 ],
                 [
                     'key' => 'received_award',

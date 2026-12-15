@@ -1381,6 +1381,17 @@ const confirmImport = () => {
                                 >
                                     Цэвэрлэх
                                 </button>
+                                <!-- Тогтсон утгатай багана — сонгож шүүнэ. -->
+                                <select
+                                    v-else-if="col.filter_options"
+                                    v-model="filters[col.key]"
+                                    class="ui-cell-select"
+                                >
+                                    <option value="">Бүгд</option>
+                                    <option v-for="item in col.filter_options" :key="item" :value="item">
+                                        {{ item }}
+                                    </option>
+                                </select>
                                 <!-- Төрлийг бичиж биш, сонгож шүүнэ. -->
                                 <select
                                     v-else-if="col.input === 'subtype'"
