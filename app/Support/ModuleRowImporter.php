@@ -216,7 +216,7 @@ class ModuleRowImporter
         }
 
         return match ($field['type'] ?? 'text') {
-            'number' => $this->toNumber($raw),
+            'number', 'integer' => $this->toNumber($raw),
             'select' => $this->matchOption($raw, $field['options'] ?? []),
             default => mb_substr($raw, 0, 5000),
         };
@@ -226,7 +226,17 @@ class ModuleRowImporter
     {
         $normalized = str_replace(',', '.', $raw);
 
-        return is_numeric($normalized) ? (int) round((float) $normalized) : null;
+        if (is_numeric($normalized)) {
+            return (int) round((float) $normalized);
+        }
+
+        /*
+         * Тоон нүдэнд тайлбар бичсэн байж болно: «Хөдөө аж ахуйн
+         * салбарт 35, төмөр замын байгууллагад 17 жил». Эхний тоог нь
+         * авна — эс бөгөөс өгөгдлийн сан бүхэл тоо хүлээж байгаад
+         * импорт бүхэлдээ унана.
+         */
+        return preg_match('/\d+/u', $normalized, $m) === 1 ? (int) $m[0] : null;
     }
 
     /** @param  array<string, string>  $options */
