@@ -150,15 +150,15 @@ class AwardImporter
      *
      * @param  list<array<string, mixed>>  $entries
      * @param  array{category: string, subtype?: string|null}  $defaults
-     * @return array{filled: int, skipped: int, missing: int}
+     * @return array{filled: int, skipped: int, missing: int, unmatched: list<string>}
      */
-    public function fill(array $entries, array $defaults): array
+    public function fill(array $entries, array $defaults, bool $dry = false): array
     {
         $names = app(AwardNameNormalizer::class);
         $index = $this->indexOf((string) $defaults['category']);
         $filled = 0;
         $skipped = 0;
-        $missing = 0;
+        $unmatched = [];
 
         foreach (array_values($entries) as $entry) {
             if (! is_array($entry)) {
@@ -173,7 +173,9 @@ class AwardImporter
             $award = $this->findExisting($entry, $index);
 
             if ($award === null) {
-                $missing++;
+                $unmatched[] = trim(
+                    trim((string) ($entry['surname'] ?? '')).' '.trim((string) ($entry['given_name'] ?? ''))
+                );
 
                 continue;
             }
@@ -202,11 +204,19 @@ class AwardImporter
                 continue;
             }
 
-            $award->save();
+            if (! $dry) {
+                $award->save();
+            }
+
             $filled++;
         }
 
-        return ['filled' => $filled, 'skipped' => $skipped, 'missing' => $missing];
+        return [
+            'filled' => $filled,
+            'skipped' => $skipped,
+            'missing' => count($unmatched),
+            'unmatched' => $unmatched,
+        ];
     }
 
     /**
