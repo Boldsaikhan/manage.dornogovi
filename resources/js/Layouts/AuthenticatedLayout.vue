@@ -1,6 +1,6 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
-import { Link, usePage, Head } from '@inertiajs/vue3';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { Link, usePage, Head, router } from '@inertiajs/vue3';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import StateEmblem from '@/Components/StateEmblem.vue';
@@ -11,6 +11,7 @@ import QrScanButton from '@/Components/QrScanButton.vue';
 import AiPanel from '@/Components/AiPanel.vue';
 import AppLockGate from '@/Components/AppLockGate.vue';
 import HoverTip from '@/Components/HoverTip.vue';
+import SectionLoader from '@/Components/SectionLoader.vue';
 import SystemCredentialModal from '@/Components/SystemCredentialModal.vue';
 import { useTheme } from '@/utils/theme';
 
@@ -20,6 +21,61 @@ defineProps({
 
 const page = usePage();
 const sidebarOpen = ref(false);
+
+/**
+ * Хэсэг ачаалж байгааг харуулах.
+ *
+ * Зөвхөн хуудас солих (GET) шилжилтэд асна — нүд засаад хадгалах
+ * зэрэг жижиг хүсэлтэд дэлгэц бүрхэхгүй. Хурдан ачаалахад анивчихгүйн
+ * тулд багахан хүлээнэ.
+ */
+const sectionLoading = ref(false);
+let loaderTimer = null;
+
+const stopLoaderTimer = () => {
+    if (loaderTimer) {
+        clearTimeout(loaderTimer);
+        loaderTimer = null;
+    }
+};
+
+const onVisitStart = (event) => {
+    const visit = event.detail?.visit;
+
+    if (! visit || String(visit.method).toLowerCase() !== 'get') {
+        return;
+    }
+
+    // Хэсэгчилсэн шинэчлэл (only) нь хуудсыг солихгүй.
+    if (Array.isArray(visit.only) && visit.only.length > 0) {
+        return;
+    }
+
+    stopLoaderTimer();
+    loaderTimer = setTimeout(() => { sectionLoading.value = true; }, 160);
+};
+
+const onVisitEnd = () => {
+    stopLoaderTimer();
+    sectionLoading.value = false;
+};
+
+let unsubscribe = [];
+
+onMounted(() => {
+    unsubscribe = [
+        router.on('start', onVisitStart),
+        router.on('finish', onVisitEnd),
+        router.on('invalid', onVisitEnd),
+        router.on('exception', onVisitEnd),
+    ];
+});
+
+onBeforeUnmount(() => {
+    stopLoaderTimer();
+    unsubscribe.forEach((off) => off?.());
+    unsubscribe = [];
+});
 /**
  * Цэс анхнаасаа хураалттай — ажлын талбар илүү өргөн болно. Хулгана
  * очиход түр дэлгэрэх тул энэ нь хэрэглэгчийг хязгаарлахгүй. Өөрөө
@@ -698,8 +754,12 @@ const onLinkedSystemClick = (sys, event) => {
                 </div>
             </header>
 
-            <main class="flex min-h-0 flex-1 flex-col p-3 sm:p-4 lg:p-5">
+            <main class="relative flex min-h-0 flex-1 flex-col p-3 sm:p-4 lg:p-5">
                 <slot />
+
+                <Transition name="ui-fade">
+                    <SectionLoader v-if="sectionLoading" />
+                </Transition>
             </main>
         </div>
 
