@@ -242,10 +242,10 @@ class AwardImporter
                     $register[$key] = $award;
                 }
 
-                $person = $this->fold((string) $award->surname).'|'.$this->fold((string) $award->given_name);
+                $given = $this->fold((string) $award->given_name);
 
-                if ($person !== '|') {
-                    $name[$person][] = $award;
+                if ($given !== '') {
+                    $name[$given][] = $award;
                 }
             });
 
@@ -271,17 +271,49 @@ class AwardImporter
             }
         }
 
-        $person = $this->fold((string) ($entry['surname'] ?? ''))
-            .'|'.$this->fold((string) ($entry['given_name'] ?? ''));
+        $given = $this->fold((string) ($entry['given_name'] ?? ''));
+        $surname = $this->fold((string) ($entry['surname'] ?? ''));
 
-        if ($person === '|') {
+        if ($given === '' || $surname === '') {
             return null;
         }
 
-        $matches = $index['name'][$person] ?? [];
+        $wanted = $this->surnameStem($surname);
 
-        // Нэр давхардсан бол аль нь болох нь тодорхойгүй — хөндөхгүй.
+        $matches = array_values(array_filter(
+            $index['name'][$given] ?? [],
+            fn (Award $award) => $this->surnameStem($this->fold((string) $award->surname)) === $wanted,
+        ));
+
+        // Овог нэр хоёулаа ижил хүн олон байвал аль нь болох нь
+        // тодорхойгүй — буруу хүнд бичихээс сэргийлж хөндөхгүй.
         return count($matches) === 1 ? $matches[0] : null;
+    }
+
+    /**
+     * Овгийн үндэс — харьяалахын нөхцөлийг хаяна.
+     *
+     * Бүртгэлд эцгийн нэр заримдаа «Чулууны», заримдаа «Чулуун» гэж
+     * бичигддэг. Нэр нь мөн адил таарч байж л тулгах тул үндсээр нь
+     * харьцуулахад буруу хүн таарах эрсдэлгүй.
+     */
+    private function surnameStem(string $surname): string
+    {
+        foreach (['гийн', 'ийн', 'ын', 'ний', 'ий', 'ы'] as $suffix) {
+            if (mb_strlen($surname) - mb_strlen($suffix) >= 3 && str_ends_with($surname, $suffix)) {
+                $surname = mb_substr($surname, 0, -mb_strlen($suffix));
+
+                break;
+            }
+        }
+
+        /*
+         * Үлдсэн «н»-ийг ч хаяна: «Чулууны» → «чулуун», «Чулуун» →
+         * хоёулаа «чулуу» болж нийлнэ.
+         */
+        return mb_strlen($surname) > 3 && str_ends_with($surname, 'н')
+            ? mb_substr($surname, 0, -1)
+            : $surname;
     }
 
     private function fold(string $value): string
