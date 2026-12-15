@@ -783,7 +783,14 @@ class AwardController extends Controller
             ['key' => 'job_title', 'lines' => ['Эрхэлдэг ажил,', 'албан тушаал'], 'field' => 'job_title', 'multiline' => true],
             ['key' => 'total_years', 'lines' => ['Нийт', 'ажилласан', 'хугацаа'], 'field' => 'total_years', 'input' => 'number'],
             ['key' => 'position_years', 'lines' => ['Тухайн', 'албан', 'тушаалд', 'ажилласан', 'жил'], 'field' => 'position_years', 'input' => 'number'],
-            ['key' => 'order_ref', 'lines' => ['Захирамжийн', 'огноо, дугаар'], 'field' => 'order_ref'],
+            [
+                'key' => 'award_date_display',
+                'lines' => ['Захирамжийн', 'огноо'],
+                'field' => 'award_date',
+                'input' => 'date',
+                'width' => '6rem',
+            ],
+            ['key' => 'order_ref', 'lines' => ['Захирамжийн', 'дугаар'], 'field' => 'order_ref', 'width' => '6rem'],
             ['key' => 'award_note', 'lines' => ['Шагналын дугаар,', 'хүлээн авсан', 'тухай тэмдэглэл'], 'field' => 'award_note', 'multiline' => true],
         ];
     }
