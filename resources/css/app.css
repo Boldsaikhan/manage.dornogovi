@@ -1085,6 +1085,18 @@
         background-color: #022c22 !important;
     }
 
+    /* «Авсан шагнал» — өөрийн өнгөтэй байж бүлгүүд ялгарна. */
+    .ui-register thead th.ui-register__head-group--received,
+    .ui-register__head-group--received {
+        @apply text-violet-900 dark:text-violet-200;
+        background-color: #f5f3ff !important;
+    }
+
+    .dark .ui-register thead th.ui-register__head-group--received,
+    .dark .ui-register__head-group--received {
+        background-color: #2e1065 !important;
+    }
+
     .ui-register thead th.ui-register__head-group--void,
     .ui-register__head-group--void {
         @apply text-amber-900 dark:text-amber-200;
