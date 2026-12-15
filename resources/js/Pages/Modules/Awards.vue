@@ -468,22 +468,6 @@ const switchTab = (value) => {
     router.get(route('awards.index'), { tab: value }, { preserveState: false, preserveScroll: true });
 };
 
-const switchYear = (value) => {
-    if (value === '' || value === 'all') {
-        router.get(route('awards.index'), queryParams({ year: 'all', page: undefined }), {
-            preserveState: false,
-            preserveScroll: true,
-        });
-
-        return;
-    }
-
-    router.get(route('awards.index'), queryParams({ year: Number(value), page: undefined }), {
-        preserveState: false,
-        preserveScroll: true,
-    });
-};
-
 /*
  * Татах үед хайлтын шүүлтийг үргэлж дагуулна.
  *
@@ -1156,28 +1140,6 @@ const confirmImport = () => {
                 </nav>
 
                 <div class="flex shrink-0 items-center gap-1 border-l border-slate-200 pl-2">
-                    <label
-                        v-if="years.length"
-                        class="relative inline-flex items-center"
-                        :title="year ? `${year} он` : 'Он сонгох'"
-                    >
-                        <span class="pointer-events-none absolute left-2 text-slate-500">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 3v3M16 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />
-                            </svg>
-                        </span>
-                        <select
-                            class="ui-input !h-9 w-[5.75rem] appearance-none !py-1.5 pl-8 pr-2 text-xs font-semibold"
-                            :value="yearAll ? 'all' : (year ?? 'all')"
-                            aria-label="Он сонгох"
-                            @change="switchYear($event.target.value)"
-                        >
-                            <option value="all">Бүгд</option>
-                            <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
-                            <option v-if="year && !years.includes(year)" :value="year">{{ year }}</option>
-                        </select>
-                    </label>
-
                     <button
                         v-if="canManage"
                         type="button"

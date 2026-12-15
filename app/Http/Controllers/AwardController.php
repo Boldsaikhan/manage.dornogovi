@@ -42,14 +42,13 @@ class AwardController extends Controller
             ->values()
             ->all();
 
-        // Он заагаагүй бол сүүлийн он — 3000+ мөрийг нэг дор ачаалахгүй.
+        /*
+         * Он заагаагүй бол бүх оныг харуулна — хуудас бүрт 100 мөр тул
+         * хүнд болохгүй. Оноор шүүхдээ багананы хайлтыг ашиглана.
+         */
         $rawYear = $request->query('year');
-        $yearAll = $rawYear === 'all';
-        if ($rawYear === null || $rawYear === '') {
-            $year = $years[0] ?? (int) date('Y');
-        } else {
-            $year = $this->normalizeYear($rawYear);
-        }
+        $yearAll = $rawYear === null || $rawYear === '' || $rawYear === 'all';
+        $year = $yearAll ? null : $this->normalizeYear($rawYear);
 
         $countsQuery = Award::query();
         ModuleOwnScope::apply($countsQuery, $request->user(), self::MODULE);
