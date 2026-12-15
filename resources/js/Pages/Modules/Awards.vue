@@ -798,7 +798,7 @@ const logTone = (action) => ({
     imported: 'bg-sky-50 text-sky-700',
     updated: 'bg-amber-50 text-amber-700',
     deleted: 'bg-rose-50 text-rose-700',
-}[action] ?? 'bg-slate-100 text-slate-600');
+}[action] ?? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300');
 
 const addAwardType = () => {
     const name = newTypeName.value.trim();
@@ -994,6 +994,10 @@ const groupClass = (label) => {
         return 'ui-register__head-group--void';
     }
 
+    if (String(label).includes('Авсан')) {
+        return 'ui-register__head-group--received';
+    }
+
     return 'ui-register__head-group--issued';
 };
 
@@ -1122,7 +1126,7 @@ const confirmImport = () => {
 <template>
     <AuthenticatedLayout title="Шагнал">
         <div class="ui-page ui-page--awards-table">
-            <div class="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-soft">
+            <div class="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-soft dark:border-slate-700 dark:bg-slate-900">
                 <nav class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <button
                     v-for="item in tabs"
@@ -1131,7 +1135,7 @@ const confirmImport = () => {
                     class="shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition"
                     :class="tab === item.value
                         ? 'bg-brand-navy-600 text-white shadow-md shadow-brand-navy-600/20'
-                        : 'text-slate-600 hover:bg-slate-50'"
+                        : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'"
                     @click="switchTab(item.value)"
                 >
                     {{ item.label }}
@@ -1139,7 +1143,7 @@ const confirmImport = () => {
                 </button>
                 </nav>
 
-                <div class="flex shrink-0 items-center gap-1 border-l border-slate-200 pl-2">
+                <div class="flex shrink-0 items-center gap-1 border-l border-slate-200 pl-2 dark:border-slate-700">
                     <button
                         v-if="canManage"
                         type="button"
@@ -1272,7 +1276,7 @@ const confirmImport = () => {
                 >
                     <div class="min-w-0">
                         <p class="truncate text-sm font-semibold text-brand-navy-900">{{ pageTitle }}</p>
-                        <p class="text-xs text-slate-500">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
                             {{ yearAll ? 'Бүх он' : `${year} он` }}
                             · {{ totalMatched || rows.length }} мөр
                             · Esc дарж хаана
@@ -1416,7 +1420,7 @@ const confirmImport = () => {
                         <tr v-else-if="!visibleRows.length">
                             <td
                                 :colspan="columns.length + (canManage ? 1 : 0)"
-                                class="ui-register__empty px-4 py-3 text-center text-xs text-slate-500"
+                                class="ui-register__empty px-4 py-3 text-center text-xs text-slate-500 dark:text-slate-400"
                             >
                                 Хайлтад тохирох мөр олдсонгүй.
                                 <button type="button" class="ml-1 font-semibold text-brand-navy-600 hover:underline" @click="clearFilters">
@@ -1432,7 +1436,7 @@ const confirmImport = () => {
                                 :class="[
                                     isEditable(col, row.id) && col.input !== 'gender' ? 'ui-sheet-td' : '',
                                     colAlign(col) === 'center' ? 'text-center' : '',
-                                    col.key === 'no' ? 'ui-sticky-no font-semibold tabular-nums text-slate-500' : '',
+                                    col.key === 'no' ? 'ui-sticky-no font-semibold tabular-nums text-slate-500 dark:text-slate-400' : '',
                                     col.key === 'register_no' ? 'ui-register__cell--register' : '',
                                     col.nowrap ? 'whitespace-nowrap' : '',
                                 ]"
@@ -1454,7 +1458,7 @@ const confirmImport = () => {
 
                                 <span
                                     v-else-if="col.readonly"
-                                    class="block text-center text-xs tabular-nums text-slate-600"
+                                    class="block text-center text-xs tabular-nums text-slate-600 dark:text-slate-300"
                                     :title="col.hint || undefined"
                                 >
                                     {{ cellValue(row, col.key) }}
@@ -1569,10 +1573,10 @@ const confirmImport = () => {
 
                 <div
                     v-if="yearAll && totalMatched > 100"
-                    class="ui-awards-pager flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs text-slate-600"
+                    class="ui-awards-pager flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
                 >
                     <p>
-                        Нийт <span class="font-semibold text-slate-800">{{ totalMatched }}</span> мөр —
+                        Нийт <span class="font-semibold text-slate-800 dark:text-slate-100">{{ totalMatched }}</span> мөр —
                         хуудас {{ page }}/{{ totalPages }} (100 мөр). Оноор шүүвэл илүү хурдан.
                     </p>
                     <div class="flex items-center gap-1">
@@ -1649,8 +1653,8 @@ const confirmImport = () => {
                         type="checkbox"
                         class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-navy-600 focus:ring-brand-navy-500"
                     >
-                    <span class="text-xs text-slate-600">
-                        <span class="font-semibold text-slate-800">Байгаа бүртгэлийг бөглөх</span> —
+                    <span class="text-xs text-slate-600 dark:text-slate-300">
+                        <span class="font-semibold text-slate-800 dark:text-slate-100">Байгаа бүртгэлийг бөглөх</span> —
                         шинэ хүн нэмэхгүй. Файл дахь хүнийг регистрээр, эс бөгөөс овог нэрээр нь
                         системд байгаатай нь тулгаж, зөвхөн хоосон талбарыг нь нөхнө.
                     </span>
@@ -1681,7 +1685,7 @@ const confirmImport = () => {
                         </select>
                     </label>
                 </div>
-                <div class="max-h-64 overflow-auto rounded-xl border border-slate-200">
+                <div class="max-h-64 overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
                     <table class="ui-table w-full text-xs">
                         <thead>
                             <tr>
@@ -1758,12 +1762,12 @@ const confirmImport = () => {
                         class="ui-input flex-1 !py-1.5 text-sm"
                         placeholder="Төрлөөс хайх…"
                     />
-                    <span class="shrink-0 text-xs text-slate-500">
+                    <span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">
                         {{ visibleAwardTypes.length }}/{{ awardTypeRows.length }}
                     </span>
                 </div>
 
-                <div class="max-h-[min(70vh,32rem)] overflow-auto rounded-xl border border-slate-200">
+                <div class="max-h-[min(70vh,32rem)] overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
                     <table class="ui-table w-full text-xs">
                         <thead>
                             <tr>
@@ -1797,7 +1801,7 @@ const confirmImport = () => {
                                     >
                                     <span
                                         v-else
-                                        class="block px-1.5 py-1 text-xs text-slate-800"
+                                        class="block px-1.5 py-1 text-xs text-slate-800 dark:text-slate-200"
                                         :title="item.name"
                                     >{{ item.name }}</span>
                                 </td>
@@ -1892,7 +1896,7 @@ const confirmImport = () => {
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <div>
                         <h3 class="text-base font-semibold text-brand-navy-900">Өөрчлөлтийн түүх</h3>
-                        <p class="mt-0.5 text-sm text-slate-500">{{ pageTitle }} — сүүлийн 200 бичлэг.</p>
+                        <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{{ pageTitle }} — сүүлийн 200 бичлэг.</p>
                     </div>
                     <button type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" @click="showLogs = false">✕</button>
                 </div>
@@ -1903,7 +1907,7 @@ const confirmImport = () => {
                 </p>
                 <div v-else class="max-h-[65vh] overflow-y-auto">
                     <table class="w-full text-left text-xs">
-                        <thead class="sticky top-0 bg-slate-50 text-slate-500">
+                        <thead class="sticky top-0 bg-slate-50 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                             <tr>
                                 <th class="px-2 py-1.5 font-semibold">Огноо</th>
                                 <th class="px-2 py-1.5 font-semibold">Үйлдэл</th>
@@ -1914,18 +1918,18 @@ const confirmImport = () => {
                         </thead>
                         <tbody>
                             <tr v-for="item in logRows" :key="item.id" class="border-t border-slate-100 align-top">
-                                <td class="whitespace-nowrap px-2 py-1.5 tabular-nums text-slate-500">{{ item.at }}</td>
+                                <td class="whitespace-nowrap px-2 py-1.5 tabular-nums text-slate-500 dark:text-slate-400">{{ item.at }}</td>
                                 <td class="px-2 py-1.5">
                                     <span class="rounded-full px-2 py-0.5 font-semibold" :class="logTone(item.action)">
                                         {{ item.action_label }}
                                     </span>
                                 </td>
-                                <td class="px-2 py-1.5 text-slate-700">{{ item.label || '—' }}</td>
-                                <td class="px-2 py-1.5 text-slate-600">
+                                <td class="px-2 py-1.5 text-slate-700 dark:text-slate-200">{{ item.label || '—' }}</td>
+                                <td class="px-2 py-1.5 text-slate-600 dark:text-slate-300">
                                     <span v-if="item.summary">{{ item.summary }}</span>
                                     <ul v-else-if="changeList(item.changes).length" class="space-y-0.5">
                                         <li v-for="[field, change] in changeList(item.changes)" :key="field">
-                                            <span class="font-medium text-slate-700">{{ field }}:</span>
+                                            <span class="font-medium text-slate-700 dark:text-slate-200">{{ field }}:</span>
                                             <span class="text-slate-400 line-through">{{ change.from || '—' }}</span>
                                             →
                                             <span class="text-brand-navy-700">{{ change.to || '—' }}</span>
@@ -1933,7 +1937,7 @@ const confirmImport = () => {
                                     </ul>
                                     <span v-else class="text-slate-400">—</span>
                                 </td>
-                                <td class="whitespace-nowrap px-2 py-1.5 text-slate-700">{{ item.user }}</td>
+                                <td class="whitespace-nowrap px-2 py-1.5 text-slate-700 dark:text-slate-200">{{ item.user }}</td>
                             </tr>
                         </tbody>
                     </table>
