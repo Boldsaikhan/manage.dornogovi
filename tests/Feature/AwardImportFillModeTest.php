@@ -62,6 +62,43 @@ class AwardImportFillModeTest extends TestCase
         $this->assertSame('Хөдөлмөрийн хүндэт медаль', $award->fresh()->received_award);
     }
 
+    public function test_a_genitive_surname_still_matches(): void
+    {
+        // Системд «Чулуун», файлд «Чулууны» — нэг хүн.
+        $award = $this->award(['surname' => 'Чулуун', 'given_name' => 'Оюунбаатар', 'register_no' => null]);
+
+        $this->send([
+            ['surname' => 'Чулууны', 'given_name' => 'Оюунбаатар', 'received_award' => 'АГО'],
+        ])->assertRedirect();
+
+        $this->assertSame('Алтан гадас одон', $award->fresh()->received_award);
+    }
+
+    public function test_a_different_surname_is_not_matched(): void
+    {
+        // «Намсрай Чимгээ» ≠ «Хуудуу Чимгээ» — өөр хүн.
+        $award = $this->award(['surname' => 'Хуудуу', 'given_name' => 'Чимгээ', 'register_no' => null]);
+
+        $this->send([
+            ['surname' => 'Намсрай', 'given_name' => 'Чимгээ', 'received_award' => 'АГО'],
+        ])->assertRedirect();
+
+        $this->assertNull($award->fresh()->received_award);
+    }
+
+    public function test_two_people_with_the_same_name_are_left_alone(): void
+    {
+        $first = $this->award(['surname' => 'Чулуун', 'given_name' => 'Болд', 'register_no' => null]);
+        $second = $this->award(['surname' => 'Чулуун', 'given_name' => 'Болд', 'register_no' => null]);
+
+        $this->send([
+            ['surname' => 'Чулуун', 'given_name' => 'Болд', 'received_award' => 'АГО'],
+        ])->assertRedirect();
+
+        $this->assertNull($first->fresh()->received_award);
+        $this->assertNull($second->fresh()->received_award);
+    }
+
     public function test_an_unknown_person_is_not_added(): void
     {
         $this->award();
