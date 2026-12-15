@@ -14,7 +14,7 @@ class AwardImporter
         'received_award', 'award_date', 'resolution_number',
         'nominated_award', 'last_award', 'last_award_date',
         'supporting_org', 'forwarded_on', 'forwarded_letter_no',
-        'work_sector', 'profession', 'job_title', 'position',
+        'work_sector', 'profession', 'job_title', 'position', 'address',
         'total_years', 'position_years', 'years_in_country',
         'order_ref', 'award_note', 'notes',
     ];
