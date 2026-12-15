@@ -964,7 +964,13 @@ class AwardController extends Controller
             if (in_array($field, $dateFields, true)) {
                 $dateNeedle = str_replace(['.', '/'], '-', $needle);
 
-                $query->where(function ($q) use ($field, $like, $dateNeedle, $needle) {
+                /*
+                 * Захирамжийн огноогүй мөрөнд оныг нь харуулдаг тул
+                 * оноор хайхад тэдгээр нь ч олдох ёстой.
+                 */
+                $yearFallback = $tab === 'governor_honor' && $field === 'award_date';
+
+                $query->where(function ($q) use ($field, $like, $dateNeedle, $needle, $yearFallback) {
                     $q->where($field, 'like', $like);
 
                     if ($dateNeedle !== $needle) {
@@ -973,6 +979,12 @@ class AwardController extends Controller
 
                     if (preg_match('/^\d{4}$/', $needle) === 1) {
                         $q->orWhereYear($field, (int) $needle);
+
+                        if ($yearFallback) {
+                            $q->orWhere(fn ($sub) => $sub
+                                ->whereNull($field)
+                                ->where('year', (int) $needle));
+                        }
                     }
                 });
             } else {
