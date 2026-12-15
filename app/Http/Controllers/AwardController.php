@@ -59,7 +59,7 @@ class AwardController extends Controller
             ->groupBy('category')
             ->pluck('aggregate', 'category');
 
-        $query = Award::query()->orderByDesc('id');
+        $query = Award::query()->orderByDesc(Award::sortKey());
         $query->where('category', $tab);
 
         if ($year !== null) {
@@ -224,7 +224,7 @@ class AwardController extends Controller
                 array_key_exists($tab, Award::CATEGORIES),
                 fn ($query) => $query->where('scope', $tab),
             )
-            ->orderByDesc('id')
+            ->orderByDesc(Award::sortKey())
             ->limit(200)
             ->get()
             ->map(fn (AuditLog $log) => [
@@ -369,7 +369,7 @@ class AwardController extends Controller
         $year = $this->normalizeYear($request->query('year'));
         $subtype = $this->normalizeSubtypeFilter($tab, (string) $request->query('subtype', ''));
 
-        $query = Award::query()->orderByDesc('id')->where('category', $tab);
+        $query = Award::query()->orderByDesc(Award::sortKey())->where('category', $tab);
 
         if ($year !== null) {
             $query->where('year', $year);
