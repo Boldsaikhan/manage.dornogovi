@@ -77,6 +77,32 @@ foreach ($sheets[1] as $sheet) {
     foreach (array_slice($rows, 1) as $row) {
         $cell = static fn (int $i) => trim((string) preg_replace('/\s+/u', ' ', $row[$i] ?? ''));
 
+        /*
+         * 2021 оны хуудсанд өөр бүтэцтэй хүснэгт нийлүүлж тавьсан:
+         * тэнд овог нэр, регистр, албан тушаал нь огт өөр баганад
+         * байна. Регистр нь 17-р баганад байгаагаар нь танина.
+         */
+        $looksLikeRegister = static fn (string $v) => preg_match(
+            '/^[А-ЯӨҮЁа-яөүё]{2}\s*\d{8}$/u',
+            preg_replace('/\s+/u', '', $v) ?? '',
+        ) === 1;
+
+        if ($looksLikeRegister($cell(17)) && ! $looksLikeRegister($cell(5))) {
+            $entries[] = array_filter([
+                'year' => (int) $name,
+                'surname' => $cell(3) ?: null,
+                'given_name' => $cell(16) ?: null,
+                'register_no' => $cell(17) ?: null,
+                'position' => $cell(5) ?: null,
+                'address' => $cell(20) ?: null,
+                'nominated_award' => $cell(18) ?: null,
+                'certificate_number' => $cell(14) ?: null,
+            ], static fn ($v) => $v !== null && $v !== '');
+            $kept++;
+
+            continue;
+        }
+
         $surname = $cell(2);
         $given = $cell(3);
 
@@ -91,6 +117,11 @@ foreach ($sheets[1] as $sheet) {
         }
 
         if ($surname === '' && $given === '' && $cell(5) === '') {
+            continue;
+        }
+
+        // Хүснэгтийн дотор дахин суусан толгой мөр — хүн биш.
+        if (in_array($given, ['Овог', 'Нэр'], true) || $cell(5) === 'Регистрийн дугаар') {
             continue;
         }
 
