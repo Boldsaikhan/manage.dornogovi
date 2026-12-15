@@ -63,6 +63,10 @@ const importFillMode = ref(false);
  * хуучин оны бүртгэл оруулахад энд бичнэ.
  */
 const importYear = ref(new Date().getFullYear());
+/** Импортын төрөл — Excel-ийн аль хуудас, Word-ийн аль хүснэгтийг уншихыг шийднэ. */
+const importSubtype = ref('');
+/** Сонгосон файлыг барина — төрөл солиход дахин уншина. */
+const importFile = ref(null);
 
 /**
  * Засварлах мөрүүд.
@@ -441,13 +445,6 @@ const goToPage = (page) => {
 
 const switchTab = (value) => {
     router.get(route('awards.index'), { tab: value }, { preserveState: false, preserveScroll: true });
-};
-
-const switchSubtype = (value) => {
-    router.get(route('awards.index'), queryParams({ subtype: value || undefined }), {
-        preserveState: false,
-        preserveScroll: true,
-    });
 };
 
 const switchYear = (value) => {
@@ -1005,18 +1002,34 @@ const onImportFile = async (event) => {
         return;
     }
 
+    importFile.value = file;
+    importSubtype.value = props.subtypes[0]?.value ?? '';
+    importYear.value = Number(props.year) || new Date().getFullYear();
+
+    await runImportPreview();
+};
+
+/**
+ * Файлыг уншуулж, урьдчилан харуулна.
+ *
+ * Нэг номонд «Өргөмжлөл», «Жуух» хоёр хуудас байдаг тул төрлөө
+ * солиход файлыг дахин уншина.
+ */
+const runImportPreview = async () => {
+    if (! importFile.value) {
+        return;
+    }
+
     importBusy.value = true;
 
     try {
         const form = new FormData();
-        form.append('file', file);
+        form.append('file', importFile.value);
         form.append('tab', props.tab);
-        // Нэг номонд Өргөмжлөл, Жуух хоёр хуудас байдаг — сонгосныг нь уншина.
-        form.append('subtype', props.subtype || '');
+        form.append('subtype', importSubtype.value || '');
 
         const { data } = await window.axios.post(route('awards.import.preview'), form);
-        importData.value = { ...data, file_name: file.name };
-        importYear.value = Number(props.year) || new Date().getFullYear();
+        importData.value = { ...data, file_name: importFile.value.name };
         remapImport();
     } catch (err) {
         alert(
@@ -1058,6 +1071,7 @@ const remapImport = () => {
 const closeImport = () => {
     importData.value = null;
     importFillMode.value = false;
+    importFile.value = null;
 };
 
 /** Баганыг гараар тааруулаад мөрүүдийг дахин барина. */
@@ -1088,7 +1102,7 @@ const confirmImport = () => {
 
     router.post(route('awards.import.store'), {
         tab: props.tab,
-        subtype: props.subtype || null,
+        subtype: importSubtype.value || null,
         year: Number(importYear.value) || new Date().getFullYear(),
         mode: importFillMode.value ? 'fill' : 'create',
         entries: importData.value.entries,
@@ -1265,31 +1279,6 @@ const confirmImport = () => {
                 </div>
             </div>
 
-            <div v-if="subtypes.length" class="flex flex-wrap items-center gap-2">
-                <button
-                    type="button"
-                    class="rounded-full border px-3.5 py-1.5 text-sm font-medium transition"
-                    :class="!subtype
-                        ? 'border-brand-navy-600 bg-brand-navy-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-brand-navy-300'"
-                    @click="switchSubtype('')"
-                >
-                    Бүгд
-                </button>
-                <button
-                    v-for="item in subtypes"
-                    :key="item.value"
-                    type="button"
-                    class="rounded-full border px-3.5 py-1.5 text-sm font-medium transition"
-                    :class="subtype === item.value
-                        ? 'border-brand-navy-600 bg-brand-navy-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-brand-navy-300'"
-                    @click="switchSubtype(item.value)"
-                >
-                    {{ item.label }}
-                </button>
-            </div>
-
             <div
                 class="ui-awards-table-shell"
                 :class="tableExpanded ? 'ui-table-overlay' : ''"
@@ -1392,6 +1381,17 @@ const confirmImport = () => {
                                 >
                                     Цэвэрлэх
                                 </button>
+                                <!-- Төрлийг бичиж биш, сонгож шүүнэ. -->
+                                <select
+                                    v-else-if="col.input === 'subtype'"
+                                    v-model="filters[col.key]"
+                                    class="ui-cell-select"
+                                >
+                                    <option value="">Бүгд</option>
+                                    <option v-for="item in subtypes" :key="item.value" :value="item.label">
+                                        {{ item.label }}
+                                    </option>
+                                </select>
                                 <input
                                     v-else-if="col.key !== 'no'"
                                     v-model="filters[col.key]"
@@ -1631,12 +1631,21 @@ const confirmImport = () => {
                             class="ui-input !py-1 text-sm"
                         >
                     </label>
+                    <label v-if="subtypes.length" class="w-40">
+                        <span class="ui-label">Төрөл</span>
+                        <select
+                            v-model="importSubtype"
+                            class="ui-input !py-1 text-sm"
+                            :disabled="importBusy"
+                            @change="runImportPreview"
+                        >
+                            <option v-for="item in subtypes" :key="item.value" :value="item.value">
+                                {{ item.label }}
+                            </option>
+                        </select>
+                    </label>
                     <p class="ui-subtitle mb-1">
-                        Төрөл:
-                        <span class="font-semibold text-slate-700">
-                            {{ subtypes.find((s) => s.value === subtype)?.label || 'бүгд' }}
-                        </span>
-                        — файлын аль хуудас, хүснэгтийг уншихыг энэ шийднэ.
+                        Файлын аль хуудас, хүснэгтийг уншихыг төрөл шийднэ.
                     </p>
                 </div>
 
