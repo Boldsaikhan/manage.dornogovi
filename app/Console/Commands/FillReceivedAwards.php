@@ -27,7 +27,8 @@ class FillReceivedAwards extends Command
     protected $signature = 'awards:fill-received
                             {--dir=file/turiindeed : Жагсаалтын файлууд байгаа хавтас}
                             {--category=state_high : Аль таб руу тулгах}
-                            {--write : Үнэхээр бичих (үгүй бол зөвхөн харуулна)}';
+                            {--write : Үнэхээр бичих (үгүй бол зөвхөн харуулна)}
+                            {--show-missing : Системд олдоогүй нэрсийг жагсаах}';
 
     protected $description = 'Шагнал гардуулах жагсаалтаас «Авсан шагнал»-ыг бөглөх';
 
@@ -72,25 +73,37 @@ class FillReceivedAwards extends Command
             ];
         }, $people);
 
-        if (! $this->option('write')) {
-            $this->newLine();
-            $this->info(sprintf('%d мөр уншлаа. Юу ч бичээгүй.', count($entries)));
-            $this->comment('Бодитоор хийхийн тулд --write нэмнэ үү.');
+        $write = (bool) $this->option('write');
 
-            return self::SUCCESS;
-        }
+        $result = DB::transaction(function () use ($importer, $entries, $write) {
+            $outcome = $importer->fill($entries, [
+                'category' => (string) $this->option('category'),
+            ], ! $write);
 
-        $result = DB::transaction(fn () => $importer->fill($entries, [
-            'category' => (string) $this->option('category'),
-        ]));
+            return $outcome;
+        });
 
         $this->newLine();
         $this->info(sprintf(
-            'Бөглөсөн %d мөр, өөрчлөлтгүй %d, системд олдоогүй %d.',
+            '%s %d мөр, өөрчлөлтгүй %d, системд олдоогүй %d.',
+            $write ? 'Бөглөсөн' : 'Бөглөх байсан',
             $result['filled'],
             $result['skipped'],
             $result['missing'],
         ));
+
+        if ($this->option('show-missing')) {
+            $this->newLine();
+            $this->line('Системд олдоогүй нэрс:');
+
+            foreach ($result['unmatched'] as $name) {
+                $this->line('  '.$name);
+            }
+        }
+
+        if (! $write) {
+            $this->comment('Юу ч бичээгүй. Бодитоор хийхийн тулд --write нэмнэ үү.');
+        }
 
         return self::SUCCESS;
     }
