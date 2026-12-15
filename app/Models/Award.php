@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Support\Facades\DB;
 
 class Award extends Model
 {
@@ -47,6 +49,7 @@ class Award extends Model
     }
 
     protected $fillable = [
+        'sort_order',
         'category',
         'subtype',
         'year',
@@ -104,6 +107,17 @@ class Award extends Model
     public function categoryLabel(): string
     {
         return self::CATEGORIES[$this->category] ?? (string) $this->category;
+    }
+
+    /**
+     * Жагсаалтын эрэмбэ.
+     *
+     * Ердийн үед id — шинээр нэмсэн нь дээр гарна. `sort_order`-т утга
+     * өгсөн мөр түүгээрээ эрэмбэлэгдэх тул гараар дээш гаргаж болно.
+     */
+    public static function sortKey(): Expression
+    {
+        return DB::raw('COALESCE(sort_order, id)');
     }
 
     public function subtypeLabel(): string
