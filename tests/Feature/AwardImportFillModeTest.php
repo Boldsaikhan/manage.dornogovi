@@ -99,6 +99,22 @@ class AwardImportFillModeTest extends TestCase
         $this->assertNull($second->fresh()->received_award);
     }
 
+    public function test_a_record_holding_the_whole_name_in_one_cell_is_found(): void
+    {
+        // Хуучин бүртгэлд овог нэр нэг нүдэнд орсон байдаг.
+        $award = $this->award([
+            'surname' => 'Жадамбын Ганбаатар',
+            'given_name' => null,
+            'register_no' => null,
+        ]);
+
+        $this->send([
+            ['surname' => 'Жадамбын', 'given_name' => 'Ганбаатар', 'received_award' => 'АГО'],
+        ])->assertRedirect();
+
+        $this->assertSame('Алтан гадас одон', $award->fresh()->received_award);
+    }
+
     public function test_an_unknown_person_is_not_added(): void
     {
         $this->award();

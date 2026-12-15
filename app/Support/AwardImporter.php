@@ -242,10 +242,8 @@ class AwardImporter
                     $register[$key] = $award;
                 }
 
-                $given = $this->fold((string) $award->given_name);
-
-                if ($given !== '') {
-                    $name[$given][] = $award;
+                foreach ($this->nameKeys((string) $award->surname, (string) $award->given_name) as $key) {
+                    $name[$key][] = $award;
                 }
             });
 
@@ -278,16 +276,45 @@ class AwardImporter
             return null;
         }
 
-        $wanted = $this->surnameStem($surname);
-
-        $matches = array_values(array_filter(
-            $index['name'][$given] ?? [],
-            fn (Award $award) => $this->surnameStem($this->fold((string) $award->surname)) === $wanted,
-        ));
+        $keys = $this->nameKeys($surname, $given);
+        $matches = $keys === [] ? [] : ($index['name'][$keys[0]] ?? []);
 
         // Овог нэр хоёулаа ижил хүн олон байвал аль нь болох нь
         // тодорхойгүй — буруу хүнд бичихээс сэргийлж хөндөхгүй.
         return count($matches) === 1 ? $matches[0] : null;
+    }
+
+    /**
+     * Овог нэрийг тулгах түлхүүр болгоно.
+     *
+     * Бүртгэлийн зарим мөрөнд овог, нэр хоёр нэг нүдэнд бичигдсэн
+     * байдаг («Жадамбын Ганбаатар»). Тийм мөрийг ч олохын тулд
+     * сүүлчийн үгийг нэр, үлдсэнийг овог гэж үзсэн түлхүүрийг
+     * нэмж бодно.
+     *
+     * @return list<string>
+     */
+    private function nameKeys(string $surname, string $given): array
+    {
+        $surname = $this->fold($surname);
+        $given = $this->fold($given);
+        $keys = [];
+
+        if ($surname !== '' && $given !== '') {
+            $keys[] = $this->surnameStem($surname).'|'.$given;
+        }
+
+        // Нэр нь хоосон, овгийн нүдэнд бүтэн нэр байвал задална.
+        if ($given === '' && $surname !== '') {
+            $parts = preg_split('/\s+/u', $surname, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+            if (count($parts) > 1) {
+                $last = (string) array_pop($parts);
+                $keys[] = $this->surnameStem(implode(' ', $parts)).'|'.$last;
+            }
+        }
+
+        return $keys;
     }
 
     /**
