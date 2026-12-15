@@ -976,6 +976,30 @@ class AwardController extends Controller
                 ->all();
         }
 
+        /*
+         * «Захирамжийн огноо» багана нь бүтэн огноогүй мөрөнд уг
+         * бүртгэлийн оныг харуулдаг. Тийм учраас сонголтод тэр онуудыг
+         * ч оруулахгүй бол хүснэгтэд харагдаж байгаа жилээр хайх
+         * боломжгүй болно.
+         */
+        if ($tab === 'governor_honor') {
+            $fallback = Award::query()
+                ->where('category', $tab)
+                ->whereNull('award_date')
+                ->whereNotNull('year')
+                ->distinct()
+                ->pluck('year')
+                ->map(fn ($year) => (string) $year)
+                ->all();
+
+            $years['award_date'] = collect($years['award_date'])
+                ->merge($fallback)
+                ->unique()
+                ->sortDesc()
+                ->values()
+                ->all();
+        }
+
         return array_map(static function (array $column) use ($years) {
             $field = $column['field'] ?? null;
 
