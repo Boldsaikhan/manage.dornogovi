@@ -248,12 +248,33 @@ const activeFilterParams = () => {
 
 const hasFilters = computed(() => Object.values(filters).some((value) => String(value).trim() !== ''));
 
+/**
+ * Багананд хайх утга — хүснэгтэд харагдаж байгаагаар нь.
+ *
+ * ⚠️ Засаж буй мөрийн draft-д төрөл нь кодоороо (orgomjol) байдаг тул
+ *    шууд харьцуулбал «Өргөмжлөл» гэсэн сонголттой таарахгүй, мөр
+ *    засах гэмэгц жагсаалтаас алга болдог байв.
+ */
+const filterText = (row, col) => {
+    if (col.key === 'received_status') {
+        return receivedStatusFor(row);
+    }
+
+    if (col.input === 'subtype') {
+        const code = drafts[row.id]?.subtype ?? row.subtype;
+
+        return props.subtypes.find((item) => item.value === code)?.label ?? '';
+    }
+
+    const field = fieldFor(col);
+
+    return drafts[row.id]?.[field] ?? row[col.key] ?? row[field] ?? '';
+};
+
 const matchesFilters = (row) => props.columns.every((col) => {
     const needle = String(filters[col.key] ?? '').trim();
-    const field = fieldFor(col);
-    const raw = drafts[row.id]?.[field] ?? row[col.key] ?? row[field] ?? '';
 
-    return cellMatchesFilter(raw, needle);
+    return cellMatchesFilter(filterText(row, col), needle);
 });
 
 /** «Бүгд» үед сервер шүүсэн тул дахин шүүхгүй; нэг онд клиент шүүнэ. */
