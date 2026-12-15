@@ -613,7 +613,15 @@ class AwardController extends Controller
             'years_in_country' => $award->years_in_country,
             'years_in_sector' => $award->years_in_sector,
             'award_date' => optional($award->award_date)?->format('Y-m-d'),
-            'award_date_display' => optional($award->award_date)?->format('Y.m.d'),
+            /*
+             * Захирамжийн бүтэн огноо мэдэгдэхгүй мөрөнд ядаж аль онд
+             * шагнагдсан нь харагдана. Өдөр, сарыг зохиохгүй тул
+             * өгөгдлийн санд юу ч бичихгүй — зөвхөн харуулна.
+             */
+            'award_date_display' => optional($award->award_date)?->format('Y.m.d')
+                ?? ($award->category === 'governor_honor' && $award->year
+                    ? (string) $award->year
+                    : null),
             'resolution_number' => $award->resolution_number,
             'position' => $award->position,
             'address' => $award->address,
