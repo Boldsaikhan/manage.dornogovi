@@ -959,7 +959,7 @@ watch(fitsViewport, () => scheduleStickySync());
 const fitColPercents = computed(() => {
     const widths = props.tab === 'other'
         ? ['3%', '9%', '7%', '7%', '8%', '9%', '14%', '5%', '6%', '9%', '11%', '8%']
-        : ['3%', '8%', '8%', '9%', '10%', '17%', '6%', '7%', '8%', '8%', '16%'];
+        : ['3%', '7%', '8%', '8%', '9%', '8%', '16%', '5%', '5%', '7%', '7%', '17%'];
 
     return widths.length === props.columns.length ? widths : [];
 });
@@ -1488,6 +1488,18 @@ const confirmImport = () => {
                                     placeholder="Байгууллага сонгох"
                                     @commit="(v) => saveField(row.id, fieldFor(col), v)"
                                 />
+
+                                <select
+                                    v-else-if="isEditable(col, row.id) && drafts[row.id] && col.input === 'subtype'"
+                                    v-model="drafts[row.id].subtype"
+                                    class="ui-cell-select"
+                                    @change="saveField(row.id, 'subtype', drafts[row.id].subtype)"
+                                >
+                                    <option value="">— сонгох —</option>
+                                    <option v-for="item in subtypes" :key="item.value" :value="item.value">
+                                        {{ item.label }}
+                                    </option>
+                                </select>
 
                                 <DateTextInput
                                     v-else-if="isEditable(col, row.id) && drafts[row.id] && col.input === 'date'"

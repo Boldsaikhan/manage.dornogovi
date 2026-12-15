@@ -781,9 +781,16 @@ class AwardController extends Controller
             ];
         }
 
-        // governor_honor, governor_leading — төрөл нь дээрх табаар шүүгдэнэ
+        // governor_honor, governor_leading — төрлийг мөр тус бүрд сонгоно
         return [
             ['key' => 'no', 'label' => 'Д/д', 'readonly' => true],
+            [
+                'key' => 'subtype_label',
+                'label' => 'Төрөл',
+                'field' => 'subtype',
+                'input' => 'subtype',
+                'width' => '6rem',
+            ],
             ['key' => 'surname', 'label' => 'Овог', 'field' => 'surname', 'nowrap' => true],
             ['key' => 'given_name', 'label' => 'Нэр', 'field' => 'given_name', 'nowrap' => true],
             ['key' => 'register_no', 'label' => 'Регистр', 'field' => 'register_no', 'input' => 'register', 'nowrap' => true, 'width' => '8rem'],
@@ -938,6 +945,13 @@ class AwardController extends Controller
                 continue;
             }
 
+            if (($col['field'] ?? null) === 'subtype') {
+                $applied[$key] = $needle;
+                $this->applySubtypeFilter($query, $needle);
+
+                continue;
+            }
+
             if ($key === 'received_status') {
                 $applied[$key] = $needle;
                 $this->applyReceivedStatusFilter($query, $needle);
@@ -1010,6 +1024,24 @@ class AwardController extends Controller
     /**
      * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Award>  $query
      */
+    /**
+     * Төрлийг нэрээр нь хайна: «жуух» → juukh.
+     *
+     * Өгөгдлийн санд код хадгалагддаг тул бичсэн үгийг нь эхлээд
+     * нэрнүүдтэй нь тулгана.
+     */
+    private function applySubtypeFilter($query, string $needle): void
+    {
+        $folded = mb_strtolower(trim($needle));
+
+        $codes = array_keys(array_filter(
+            Award::SUBTYPES,
+            static fn (string $label) => str_contains(mb_strtolower($label), $folded),
+        ));
+
+        $query->whereIn('subtype', $codes ?: ['']);
+    }
+
     private function applyReceivedStatusFilter($query, string $needle): void
     {
         $needleLower = mb_strtolower($needle);
