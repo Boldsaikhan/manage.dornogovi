@@ -16,6 +16,7 @@ use App\Support\XlsxTableWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -32,16 +33,6 @@ class AwardController extends Controller
         $tab = $this->normalizeTab((string) $request->query('tab', 'state_high'));
         $subtype = $this->normalizeSubtypeFilter($tab, (string) $request->query('subtype', ''));
 
-        $years = Award::query()
-            ->where('category', $tab)
-            ->whereNotNull('year')
-            ->distinct()
-            ->orderByDesc('year')
-            ->pluck('year')
-            ->map(fn ($y) => (int) $y)
-            ->values()
-            ->all();
-
         /*
          * Он заагаагүй бол бүх оныг харуулна — хуудас бүрт 100 мөр тул
          * хүнд болохгүй. Оноор шүүхдээ багананы хайлтыг ашиглана.
@@ -49,14 +40,6 @@ class AwardController extends Controller
         $rawYear = $request->query('year');
         $yearAll = $rawYear === null || $rawYear === '' || $rawYear === 'all';
         $year = $yearAll ? null : $this->normalizeYear($rawYear);
-
-        $countsQuery = Award::query();
-        ModuleOwnScope::apply($countsQuery, $request->user(), self::MODULE);
-
-        $counts = $countsQuery
-            ->selectRaw('category, count(*) as aggregate')
-            ->groupBy('category')
-            ->pluck('aggregate', 'category');
 
         $query = Award::query()->orderByDesc(Award::sortKey());
         $query->where('category', $tab);
@@ -97,35 +80,38 @@ class AwardController extends Controller
             fn (Award $award, int $i) => $this->serialize($award, $totalMatched - $offset - $i),
         );
 
+        $canManage = ModuleAccess::canEdit($request->user(), self::MODULE);
+
+        /*
+         * Хүнд талбаруудыг хаалтаар өгнө.
+         *
+         * Хайлт, хуудас солиход зөвхөн мөрүүдийг нь дахин татдаг
+         * (partial reload) тул эдгээр асуулга огт ажиллахгүй —
+         * хариу хөнгөн, хурдан болно.
+         */
         return Inertia::render('Modules/Awards', [
             'tab' => $tab,
-            'tabs' => collect(Award::CATEGORIES)->map(fn ($label, $value) => [
-                'value' => $value,
-                'label' => $label,
-                'count' => (int) ($counts[$value] ?? 0),
-            ])->values()->all(),
+            'tabs' => fn () => $this->tabCounts($request),
             'subtype' => $subtype,
-            'subtypes' => $this->subtypeOptions($tab),
+            'subtypes' => fn () => $this->subtypeOptions($tab),
             'year' => $year,
             'yearAll' => $yearAll,
-            'years' => $years,
+            'years' => fn () => $this->yearOptions($tab),
             'page' => $page,
             'perPage' => $perPage,
             'totalMatched' => $totalMatched,
             'filters' => $filters,
-            'columns' => $this->columnsWithYearOptions($tab),
+            'columns' => fn () => $this->columnsWithYearOptions($tab),
             'rows' => $rows,
-            'canManage' => ModuleAccess::canEdit($request->user(), self::MODULE),
+            'canManage' => $canManage,
             'hasAuditLog' => true,
             'categories' => Award::CATEGORIES,
             'allSubtypes' => Award::SUBTYPES,
             'categorySubtypes' => Award::CATEGORY_SUBTYPES,
-            'awardTypes' => AwardType::options(),
-            'supportingOrgs' => Award::supportingOrgOptions(),
+            'awardTypes' => fn () => AwardType::options(),
+            'supportingOrgs' => fn () => Award::supportingOrgOptions(),
             // Засах эрхтэй үед in_use хэрэгтэй (устгах/идэвхгүй товч).
-            'awardTypeRows' => ModuleAccess::canEdit($request->user(), self::MODULE)
-                ? $this->awardTypeRows()
-                : [],
+            'awardTypeRows' => fn () => $canManage ? $this->awardTypeRows() : [],
         ]);
     }
 
@@ -922,6 +908,38 @@ class AwardController extends Controller
      * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Award>  $query
      * @return array<string, string>
      */
+    /** Табуудын мөрийн тоо. @return list<array<string, mixed>> */
+    private function tabCounts(Request $request): array
+    {
+        $query = Award::query();
+        ModuleOwnScope::apply($query, $request->user(), self::MODULE);
+
+        $counts = $query
+            ->selectRaw('category, count(*) as aggregate')
+            ->groupBy('category')
+            ->pluck('aggregate', 'category');
+
+        return collect(Award::CATEGORIES)->map(fn ($label, $value) => [
+            'value' => $value,
+            'label' => $label,
+            'count' => (int) ($counts[$value] ?? 0),
+        ])->values()->all();
+    }
+
+    /** Тухайн табд бүртгэлтэй онууд. @return list<int> */
+    private function yearOptions(string $tab): array
+    {
+        return Award::query()
+            ->where('category', $tab)
+            ->whereNotNull('year')
+            ->distinct()
+            ->orderByDesc('year')
+            ->pluck('year')
+            ->map(fn ($y) => (int) $y)
+            ->values()
+            ->all();
+    }
+
     /**
      * Огнооны баганад тухайн табд байгаа жилүүдийг сонголт болгож өгнө.
      *
@@ -935,16 +953,25 @@ class AwardController extends Controller
         $fields = ['award_date', 'forwarded_on', 'last_award_date'];
         $years = [];
 
+        /*
+         * Жилийг өгөгдлийн сан дээр нь салгаж, ялгавартайг нь л авна —
+         * бүх огноог PHP рүү татвал мянга мянган мөр дэмий зөөгдөнө.
+         */
+        $driver = Award::query()->getConnection()->getDriverName();
+
         foreach ($fields as $field) {
-            // Жилийг PHP талд салгана — YEAR() нь SQLite дээр байхгүй.
+            $expression = $driver === 'sqlite'
+                ? "strftime('%Y', {$field})"
+                : "YEAR({$field})";
+
             $years[$field] = Award::query()
                 ->where('category', $tab)
                 ->whereNotNull($field)
-                ->pluck($field)
-                ->map(fn ($value) => $value ? substr((string) $value, 0, 4) : null)
+                ->distinct()
+                ->orderByRaw("{$expression} desc")
+                ->pluck(DB::raw("{$expression} as y"))
                 ->filter(fn ($year) => preg_match('/^\d{4}$/', (string) $year) === 1)
-                ->unique()
-                ->sortDesc()
+                ->map(fn ($year) => (string) $year)
                 ->values()
                 ->all();
         }

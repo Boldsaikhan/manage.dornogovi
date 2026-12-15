@@ -417,6 +417,8 @@ watch(filters, () => {
             page: undefined,
             f: Object.keys(f).length ? f : undefined,
         }), {
+            // Багана, он, шагналын нэр зэрэг хэвээрээ — дахин татахгүй.
+            only: ROW_PROPS,
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -455,10 +457,19 @@ const totalPages = computed(() => (
     props.yearAll ? Math.max(1, Math.ceil(props.totalMatched / 100)) : 1
 ));
 
+/**
+ * Хайлт, хуудас солиход дахин татах талбарууд.
+ *
+ * Бусад нь (багана, онууд, шагналын нэрс, табын тоо) өөрчлөгдөхгүй
+ * тул сервер тэднийг огт бодохгүй — хариу хөнгөн, хурдан болно.
+ */
+const ROW_PROPS = ['rows', 'totalMatched', 'page', 'perPage', 'filters'];
+
 const goToPage = (page) => {
     const next = Math.min(Math.max(1, Number(page) || 1), totalPages.value);
 
     router.get(route('awards.index'), queryParams({ year: 'all', page: next > 1 ? next : undefined }), {
+        only: ROW_PROPS,
         preserveState: true,
         preserveScroll: true,
     });
