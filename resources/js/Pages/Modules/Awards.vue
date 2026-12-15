@@ -466,7 +466,21 @@ const switchYear = (value) => {
     });
 };
 
-const exportUrl = computed(() => route('awards.export', queryParams()));
+/*
+ * Татах үед хайлтын шүүлтийг үргэлж дагуулна.
+ *
+ * Нэг оныг үзэж байхад шүүлт нь зөвхөн хөтөч дээр хийгддэг тул
+ * хаягийн мөрөнд ордоггүй байв — улмаас дэлгэцэнд 4 мөр харагдаж
+ * байхад бүх мөр татагддаг байсан.
+ */
+const exportUrl = computed(() => {
+    const f = activeFilterParams();
+
+    return route('awards.export', {
+        ...queryParams(),
+        ...(Object.keys(f).length ? { f } : {}),
+    });
+});
 
 const defaultSubtype = () => {
     if (props.subtype) {
