@@ -114,7 +114,7 @@ class AwardController extends Controller
             'perPage' => $perPage,
             'totalMatched' => $totalMatched,
             'filters' => $filters,
-            'columns' => $this->columnsFor($tab),
+            'columns' => $this->columnsWithYearOptions($tab),
             'rows' => $rows,
             'canManage' => ModuleAccess::canEdit($request->user(), self::MODULE),
             'hasAuditLog' => true,
@@ -923,6 +923,44 @@ class AwardController extends Controller
      * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Award>  $query
      * @return array<string, string>
      */
+    /**
+     * Огнооны баганад тухайн табд байгаа жилүүдийг сонголт болгож өгнө.
+     *
+     * Огноог гараар бичиж хайхад «2020.02.18» гэх мэт бүтэн огноог
+     * мэдэхгүй бол олдохгүй. Жилээр нь сонгоход хангалттай.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function columnsWithYearOptions(string $tab): array
+    {
+        $fields = ['award_date', 'forwarded_on', 'last_award_date'];
+        $years = [];
+
+        foreach ($fields as $field) {
+            // Жилийг PHP талд салгана — YEAR() нь SQLite дээр байхгүй.
+            $years[$field] = Award::query()
+                ->where('category', $tab)
+                ->whereNotNull($field)
+                ->pluck($field)
+                ->map(fn ($value) => $value ? substr((string) $value, 0, 4) : null)
+                ->filter(fn ($year) => preg_match('/^\d{4}$/', (string) $year) === 1)
+                ->unique()
+                ->sortDesc()
+                ->values()
+                ->all();
+        }
+
+        return array_map(static function (array $column) use ($years) {
+            $field = $column['field'] ?? null;
+
+            if (is_string($field) && ($years[$field] ?? []) !== []) {
+                $column['filter_options'] = $years[$field];
+            }
+
+            return $column;
+        }, $this->columnsFor($tab));
+    }
+
     private function applyColumnFilters($query, string $tab, mixed $raw): array
     {
         if (! is_array($raw)) {
