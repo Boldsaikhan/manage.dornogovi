@@ -19,7 +19,7 @@ class SectionLoaderTest extends TestCase
         $layout = $this->layout();
 
         // main нь relative байж давхарга дотор нь багтана.
-        $this->assertMatchesRegularExpression('/<main class="relative /', $layout);
+        $this->assertMatchesRegularExpression('/<main ref="mainRef" class="relative /', $layout);
         $this->assertStringContainsString('<SectionLoader v-if="sectionLoading" />', $layout);
     }
 

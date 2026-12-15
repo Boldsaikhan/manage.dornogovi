@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
 import { Link, usePage, Head, router } from '@inertiajs/vue3';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
@@ -30,7 +30,30 @@ const sidebarOpen = ref(false);
  * тулд багахан хүлээнэ.
  */
 const sectionLoading = ref(false);
+const mainRef = ref(null);
 let loaderTimer = null;
+let pageVisit = false;
+
+/**
+ * Агуулгыг дахин гарч ирэх хөдөлгөөнтэй болгоно.
+ *
+ * Элементийг дахин үүсгэхгүй — зөвхөн анимацийг нь дахин эхлүүлнэ.
+ * Ингэснээр шүүлт, засварын төлөв алдагдахгүй.
+ */
+const replayPageEnter = async () => {
+    await nextTick();
+
+    const el = mainRef.value;
+
+    if (! el) {
+        return;
+    }
+
+    el.classList.remove('ui-page-enter');
+    // Анимацийг дахин эхлүүлэхийн тулд хөтчийг нэг тооцуулна.
+    void el.offsetWidth;
+    el.classList.add('ui-page-enter');
+};
 
 const stopLoaderTimer = () => {
     if (loaderTimer) {
@@ -51,6 +74,7 @@ const onVisitStart = (event) => {
         return;
     }
 
+    pageVisit = true;
     stopLoaderTimer();
     loaderTimer = setTimeout(() => { sectionLoading.value = true; }, 160);
 };
@@ -58,11 +82,18 @@ const onVisitStart = (event) => {
 const onVisitEnd = () => {
     stopLoaderTimer();
     sectionLoading.value = false;
+
+    if (pageVisit) {
+        pageVisit = false;
+        replayPageEnter();
+    }
 };
 
 let unsubscribe = [];
 
 onMounted(() => {
+    replayPageEnter();
+
     unsubscribe = [
         router.on('start', onVisitStart),
         router.on('finish', onVisitEnd),
@@ -754,7 +785,7 @@ const onLinkedSystemClick = (sys, event) => {
                 </div>
             </header>
 
-            <main class="relative flex min-h-0 flex-1 flex-col p-3 sm:p-4 lg:p-5">
+            <main ref="mainRef" class="relative flex min-h-0 flex-1 flex-col p-3 sm:p-4 lg:p-5">
                 <slot />
 
                 <Transition name="ui-fade">
