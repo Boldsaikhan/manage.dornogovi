@@ -116,7 +116,15 @@ foreach ($sheets[1] as $sheet) {
             $entry['resolution_number'] = $numberOf($decree);
         }
 
-        // Хамгийн эхний дүүрсэн «уламжилсан» баганыг авна.
+        /*
+         * «Уламжилсан» дөрвөн баганыг бүгдийг нь харна.
+         *
+         * Эхний дүүрсэн нүдэнд нь «Аймгийн ИТХ шууд явуулахаар авсан.»
+         * гэх мэт тэмдэглэл байж, огноо нь өөр баганад бичигдсэн
+         * тохиолдол бий — зөвхөн эхнийхийг нь харвал тэр нь алдагдана.
+         */
+        $picked = null;
+
         foreach ($orgColumns as $index => $org) {
             $value = $cell($index);
 
@@ -124,11 +132,22 @@ foreach ($sheets[1] as $sheet) {
                 continue;
             }
 
-            $entry['supporting_org'] = $org;
-            $entry['forwarded_on'] = $dateOf($value);
-            $entry['forwarded_letter_no'] = $numberOf($value);
+            $date = $dateOf($value);
 
-            break;
+            // Эхний дүүрсэн нүдийг нөөцөд авна, огноотойг нь илүүд үзнэ.
+            if ($picked === null || ($date !== null && $picked['date'] === null)) {
+                $picked = ['org' => $org, 'date' => $date, 'no' => $numberOf($value)];
+            }
+
+            if ($date !== null) {
+                break;
+            }
+        }
+
+        if ($picked !== null) {
+            $entry['supporting_org'] = $picked['org'];
+            $entry['forwarded_on'] = $picked['date'];
+            $entry['forwarded_letter_no'] = $picked['no'];
         }
 
         $entries[] = array_filter($entry, static fn ($v) => $v !== null && $v !== '');
