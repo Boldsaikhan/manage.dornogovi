@@ -949,12 +949,19 @@ const fitsViewport = computed(() => (
 
 watch(fitsViewport, () => scheduleStickySync());
 
+/*
+ * Дэлгэцэнд багтаах табуудын багананы өргөн (хувиар).
+ *
+ * Багананы тоотой таарахгүй бол өргөнийг огт тулгахгүй — эс бөгөөс
+ * сүүлийн багана өргөнгүй үлдэж, хэвтээ гүйлгэх зурвасгүйгээр
+ * таслагдана.
+ */
 const fitColPercents = computed(() => {
-    if (props.tab === 'other') {
-        return ['3%', '9%', '7%', '7%', '8%', '9%', '14%', '5%', '6%', '9%', '11%', '8%'];
-    }
+    const widths = props.tab === 'other'
+        ? ['3%', '9%', '7%', '7%', '8%', '9%', '14%', '5%', '6%', '9%', '11%', '8%']
+        : ['3%', '8%', '8%', '9%', '10%', '17%', '6%', '7%', '8%', '8%', '16%'];
 
-    return ['3%', '8%', '8%', '9%', '11%', '18%', '6%', '8%', '10%', '13%'];
+    return widths.length === props.columns.length ? widths : [];
 });
 
 const colAlign = (col) => {
@@ -1314,7 +1321,7 @@ const confirmImport = () => {
                         <col
                             v-for="(col, index) in columns"
                             :key="`col-${col.key}`"
-                            :style="fitsViewport
+                            :style="fitsViewport && fitColPercents.length
                                 ? { width: fitColPercents[index] }
                                 : (col.width ? { width: col.width } : undefined)"
                         />
