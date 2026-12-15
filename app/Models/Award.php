@@ -61,6 +61,8 @@ class Award extends Model
         'nominated_award',
         'years_in_country',
         'years_in_sector',
+        'certified_on',
+        'certificate_number',
         'award_date',
         'resolution_number',
         'position',
@@ -96,6 +98,7 @@ class Award extends Model
             'award_date' => 'date',
             'last_award_date' => 'date',
             'forwarded_on' => 'date',
+            'certified_on' => 'date',
         ];
     }
 

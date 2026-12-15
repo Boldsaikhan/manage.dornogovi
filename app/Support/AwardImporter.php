@@ -12,6 +12,7 @@ class AwardImporter
     /** Бөглөх горимд хөндөж болох талбарууд. */
     private const FILLABLE = [
         'received_award', 'award_date', 'resolution_number',
+        'certified_on', 'certificate_number',
         'nominated_award', 'last_award', 'last_award_date',
         'supporting_org', 'forwarded_on', 'forwarded_letter_no',
         'work_sector', 'profession', 'job_title', 'position', 'address',
