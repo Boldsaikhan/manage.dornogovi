@@ -494,6 +494,8 @@ class AwardController extends Controller
             'nominated_award' => ['sometimes', 'nullable', 'string', 'max:255'],
             'years_in_country' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:80'],
             'years_in_sector' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:80'],
+            'certified_on' => ['sometimes', 'nullable', 'date'],
+            'certificate_number' => ['sometimes', 'nullable', 'string', 'max:255'],
             'award_date' => ['sometimes', 'nullable', 'date'],
             'resolution_number' => ['sometimes', 'nullable', 'string', 'max:255'],
             'position' => ['sometimes', 'nullable', 'string', 'max:5000'],
@@ -597,6 +599,9 @@ class AwardController extends Controller
             'nominated_award' => $award->nominated_award,
             'years_in_country' => $award->years_in_country,
             'years_in_sector' => $award->years_in_sector,
+            'certified_on' => optional($award->certified_on)?->format('Y-m-d'),
+            'certified_on_display' => optional($award->certified_on)?->format('Y.m.d'),
+            'certificate_number' => $award->certificate_number,
             'award_date' => optional($award->award_date)?->format('Y-m-d'),
             /*
              * Захирамжийн бүтэн огноо мэдэгдэхгүй мөрөнд ядаж аль онд
@@ -671,6 +676,21 @@ class AwardController extends Controller
                     'input' => 'number',
                     'group' => 'Ерөнхий мэдээлэл',
                     'width' => '3.5rem',
+                ],
+                [
+                    'key' => 'certified_on_display',
+                    'label' => 'Огноо',
+                    'field' => 'certified_on',
+                    'input' => 'date',
+                    'group' => 'Тодорхойлсон',
+                    'width' => '5.5rem',
+                ],
+                [
+                    'key' => 'certificate_number',
+                    'label' => 'Тогтоолын дугаар',
+                    'field' => 'certificate_number',
+                    'group' => 'Тодорхойлсон',
+                    'width' => '5.5rem',
                 ],
                 [
                     'key' => 'last_award',
@@ -950,7 +970,7 @@ class AwardController extends Controller
      */
     private function columnsWithYearOptions(string $tab): array
     {
-        $fields = ['award_date', 'forwarded_on', 'last_award_date'];
+        $fields = ['award_date', 'forwarded_on', 'last_award_date', 'certified_on'];
         $years = [];
 
         /*

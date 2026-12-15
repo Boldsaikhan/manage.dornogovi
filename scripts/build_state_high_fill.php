@@ -108,6 +108,24 @@ foreach ($sheets[1] as $sheet) {
             'last_award' => $cell(15) ?: null,
         ];
 
+        /*
+         * Аймгийн зөвлөлөөс тодорхойлсон огноо, тогтоолын дугаар.
+         *
+         * Зарим мөрөнд эдгээр багана руу хүний нэр шилжиж орсон байдаг
+         * тул огноо нь зөв танигдсан үед л хосыг нь авна — эс бөгөөс
+         * хог мэдээлэл бүртгэлд орно.
+         */
+        $certified = $dateOf($cell(16));
+
+        if ($certified !== null) {
+            $entry['certified_on'] = $certified;
+            $resolution = $cell(17);
+
+            if ($resolution !== '' && preg_match('/^[\d\/\-\. ]{1,20}$/u', $resolution) === 1) {
+                $entry['certificate_number'] = trim($resolution);
+            }
+        }
+
         // Зарлигийн огноо, дугаар.
         $decree = $cell(18);
 
