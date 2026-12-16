@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Modal from '@/Components/Modal.vue';
 import InputError from '@/Components/InputError.vue';
@@ -79,7 +79,60 @@ const matchesFilters = (row) => Object.entries(filters).every(([key, needle]) =>
     })
 ));
 
-const visibleRows = computed(() => (hasFilters.value ? props.rows.filter(matchesFilters) : props.rows));
+/*
+ * Толгой самбарын хайлтаас ирсэн үг.
+ *
+ * Багана болгонд тусад нь бичихийн оронд бүх баганыг нэг дор шүүнэ —
+ * ингэснээр хаягаар дамжуулсан хайлт шууд үр дүнгээ харуулна.
+ */
+const page = usePage();
+const jumpTerm = ref('');
+const jumpRowId = ref(null);
+
+const readJump = () => {
+    try {
+        const params = new URL(window.location.href).searchParams;
+        jumpTerm.value = String(params.get('q') ?? '').trim();
+        const row = Number(params.get('row'));
+        jumpRowId.value = Number.isFinite(row) && row > 0 ? row : null;
+    } catch {
+        jumpTerm.value = '';
+        jumpRowId.value = null;
+    }
+};
+
+readJump();
+watch(() => page.url, () => readJump());
+
+const matchesJump = (row) => props.columns.some((col) => cellMatchesFilter(
+    row[col.key],
+    jumpTerm.value,
+    { digits: dateColumns.value.includes(col.key), normalize: searchKey },
+));
+
+const clearJump = () => {
+    jumpTerm.value = '';
+    jumpRowId.value = null;
+
+    try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('q');
+        url.searchParams.delete('row');
+        window.history.replaceState({}, '', url);
+    } catch {
+        // Хаягийг засаж чадсангүй — шүүлт нь аль хэдийн арилсан.
+    }
+};
+
+const visibleRows = computed(() => {
+    let rows = hasFilters.value ? props.rows.filter(matchesFilters) : props.rows;
+
+    if (jumpTerm.value !== '') {
+        rows = rows.filter(matchesJump);
+    }
+
+    return rows;
+});
 
 /*
  * Нэг дор бүх мөрийг зурахгүй — доош гүйлгэхэд нэмж зурна.
@@ -701,6 +754,14 @@ const destroyRow = (id) => {
 <template>
     <AuthenticatedLayout :title="title">
         <div class="ui-page">
+            <!-- Толгой самбарын хайлтаас ирсэн бол юу хайснаа харуулна. -->
+            <div v-if="jumpTerm" class="ui-jump-chip">
+                <span class="truncate">«{{ jumpTerm }}» хайлтаар шүүгдсэн</span>
+                <button type="button" class="ui-jump-chip__clear" @click="clearJump">
+                    Бүгдийг харах
+                </button>
+            </div>
+
             <!-- Таб ба үйлдлүүд нэг мөрөнд -->
             <div class="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-soft">
                 <nav v-if="scopeTabs.length" class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1016,6 +1077,7 @@ const destroyRow = (id) => {
                             :class="[
                                 row.file_url ? 'cursor-pointer hover:bg-slate-50' : '',
                                 row.id === previewId && row.file_is_pdf ? 'bg-brand-navy-50/60' : '',
+                                row.id === jumpRowId ? 'ui-jump-target' : '',
                             ]"
                             @click="openPreview(row)"
                         >
@@ -1216,7 +1278,10 @@ const destroyRow = (id) => {
             </TableScrollViewport>
 
             <p v-if="rows.length" class="text-xs text-slate-500">
-                <template v-if="hasFilters">
+                <template v-if="jumpTerm">
+                    «{{ jumpTerm }}» хайлтад {{ visibleRows.length }} мөр тохирлоо ({{ rows.length }} мөрөөс).
+                </template>
+                <template v-else-if="hasFilters">
                     Хайлтад {{ visibleRows.length }} мөр тохирлоо ({{ rows.length }} мөрөөс).
                 </template>
                 <template v-else>Нийт {{ rows.length }} мөр.</template>
