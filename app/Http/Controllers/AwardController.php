@@ -54,10 +54,14 @@ class AwardController extends Controller
 
         ModuleOwnScope::apply($query, $request->user(), self::MODULE);
 
-        // «Бүгд» — баганын хайлтыг бүх оноос сервер дээр шүүнэ (зөвхөн хуудасны 100 мөр биш).
-        $filters = $yearAll
-            ? $this->applyColumnFilters($query, $tab, $request->query('f', []))
-            : [];
+        /*
+         * Баганын хайлтыг сервер дээр шүүнэ.
+         *
+         * «Бүгд» үед энэ нь заавал хэрэгтэй — эс тэгвээс зөвхөн тухайн
+         * хуудасны 100 мөрөөс хайх байсан. Нэг он сонгосон үед ч хаягаар
+         * хуваалцсан холбоос шууд зөв мөрүүдээ харуулахын тулд шүүнэ.
+         */
+        $filters = $this->applyColumnFilters($query, $tab, $request->query('f', []));
 
         $totalMatched = (clone $query)->count();
         $page = max(1, (int) $request->query('page', 1));
