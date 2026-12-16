@@ -1524,6 +1524,7 @@
 .ui-season__trim {
     position: absolute;
     inset-inline: 0;
+    /* Хөтчийн ирмэг дээр биш, толгой самбарын дээд ирмэгт наалдана. */
     top: 0;
     display: flex;
     justify-content: space-around;
@@ -1637,7 +1638,8 @@
 
 .ui-season__greeting {
     position: absolute;
-    top: 0;
+    /* Толгой самбарын доод ирмэгээс унжина — хайлтын талбартай давхцахгүй. */
+    top: 4.5rem;
     left: 50%;
     translate: -50% 0;
     display: grid;
@@ -1653,7 +1655,7 @@
 .ui-season__cords {
     display: flex;
     gap: 7rem;
-    height: 1.4rem;
+    height: 1rem;
 }
 
 .ui-season__cords::before,
@@ -1706,7 +1708,7 @@
 }
 
 @keyframes ui-season-board-in {
-    from { opacity: 0; translate: -50% -3rem; }
+    from { opacity: 0; translate: -50% -2rem; }
     to { opacity: 1; translate: -50% 0; }
 }
 
