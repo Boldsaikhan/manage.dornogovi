@@ -114,8 +114,20 @@ npm run build
 rsync -a --delete \
     --exclude '.git' --exclude '.github' --exclude 'node_modules' \
     --exclude '.env' --exclude 'storage' --exclude 'bootstrap/cache' \
-    --exclude 'public/storage' \
+    --exclude 'public/storage' --exclude 'public/build' \
     "${SRC_DIR}/" "${WEB_ROOT}/"
+
+# ⚠️ public/build-ийг УСТГАХГҮЙГЭЭР синк хийнэ.
+#
+# Хөтөч дээр нээлттэй үлдсэн хуудас нь хуучин нэртэй JS хэсгүүдийг
+# шаарддаг. Тэднийг устгавал шинэ цэс рүү орох гэхэд 404 авч, хуудас
+# чимээгүй зогсдог — хэрэглэгчид «дарахад юу ч болохгүй» гэж харагдана.
+# Тиймээс шинийг нь нэмж, хуучнаа үлдээнэ.
+rsync -a \
+    "${SRC_DIR}/public/build/" "${WEB_ROOT}/public/build/"
+
+# Хуучин хэсгүүд хязгааргүй хуримтлахгүйн тулд 14 хоног хөдөлгөөнгүйг нь хаяна.
+find "${WEB_ROOT}/public/build/assets" -type f -mtime +14 -delete 2>/dev/null || true
 
 # rsync root-оор бичдэг тул эзэмшигчийг тэр дор нь буцаана.
 fix_ownership
