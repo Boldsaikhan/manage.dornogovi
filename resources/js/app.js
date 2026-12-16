@@ -15,13 +15,59 @@ import {
 
 const appName = 'manage дотоод систем';
 
+/**
+ * Шинэчлэлтийн дараа хуучин хуудсыг өөрөө сэргээнэ.
+ *
+ * Хуудас бүр өөрийн JS хэсэгтэй бөгөөд нэр нь агуулгаараа тодорхойлогддог.
+ * Шинэчлэлт гармагц нэр нь өөрчлөгддөг тул удаан нээлттэй байсан цонх
+ * шинэ цэс рүү орох гэхэд хуучин нэрээр файл хайж олдоггүй. Алдаа нь
+ * чимээгүй тул хэрэглэгчид «дарахад юу ч болохгүй» гэж харагддаг.
+ *
+ * Ийм тохиолдолд хуудсыг шинэ хувилбараар нь дахин ачаална. Хаяг
+ * хэвээрээ үлддэг тул сонгосон хайлт, он алдагдахгүй.
+ */
+const RELOAD_MARK = 'build_reload_at';
+
+const reloadForNewBuild = () => {
+    let last = 0;
+
+    try {
+        last = Number(sessionStorage.getItem(RELOAD_MARK) || 0);
+    } catch {
+        last = 0;
+    }
+
+    // Сервер нь үнэхээр эвдэрсэн бол дахин ачаалах гогцоонд орохгүй.
+    if (Date.now() - last < 30_000) {
+        return;
+    }
+
+    try {
+        sessionStorage.setItem(RELOAD_MARK, String(Date.now()));
+    } catch {
+        // Хувийн цонхонд бичиж чадахгүй — дахин ачаалахад саад болохгүй.
+    }
+
+    window.location.reload();
+};
+
+// Vite нь урьдчилан татах алдааг эндээс мэдэгддэг.
+window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    reloadForNewBuild();
+});
+
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.vue`,
             import.meta.glob('./Pages/**/*.vue'),
-        ),
+        ).catch((error) => {
+            reloadForNewBuild();
+
+            throw error;
+        }),
     setup({ el, App, props, plugin }) {
         return createApp({ render: () => h(App, props) })
             .use(plugin)
