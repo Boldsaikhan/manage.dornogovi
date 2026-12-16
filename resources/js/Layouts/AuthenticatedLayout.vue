@@ -16,6 +16,7 @@ import SeasonalDecor from '@/Components/SeasonalDecor.vue';
 import SantaHat from '@/Components/SantaHat.vue';
 import SystemCredentialModal from '@/Components/SystemCredentialModal.vue';
 import { useTheme } from '@/utils/theme';
+import { useSeasonal, TRIMS } from '@/utils/seasonal';
 
 defineProps({
     title: { type: String, default: '' },
@@ -127,8 +128,17 @@ const navTip = ref({ show: false, text: '', x: 0, y: 0 });
 
 const { mode: themeMode, cycle: cycleTheme } = useTheme();
 
-/** Шинэ жилийн төрх — админ тохиргооноос ирнэ. */
-const seasonal = computed(() => page.props.seasonal || {});
+/**
+ * Шинэ жилийн төрх.
+ *
+ * Байгууллагын ерөнхий тохиргоо серверээс ирнэ. Хэрэглэгч бүр доорх
+ * цэснээс өөрийн хөтөч дээрээ өөрчилж болно.
+ */
+const season = useSeasonal(() => page.props.seasonal);
+const seasonTrims = TRIMS;
+const seasonTrimLabel = computed(() => (
+    TRIMS.find((item) => item.value === season.trim.value)?.label ?? 'Чимэглэлгүй'
+));
 const themeLabel = computed(() => (
     themeMode.value === 'light' ? 'Цайвар' : themeMode.value === 'dark' ? 'Бараан' : 'Систем'
 ));
@@ -458,7 +468,7 @@ const onLinkedSystemClick = (sys, event) => {
                     <span class="relative shrink-0">
                         <StateEmblem class="h-10 w-10" />
                         <!-- Шинэ жилийн малгай — логоны зүүн дээд буланд. -->
-                        <SantaHat v-if="seasonal.active" />
+                        <SantaHat v-if="season.hat.value" />
                     </span>
                     <div
                         class="min-w-0 leading-tight"
@@ -750,6 +760,68 @@ const onLinkedSystemClick = (sys, event) => {
 
                     <AppInstallMenu />
 
+                    <!-- Шинэ жилийн чимэглэл — хэрэглэгч бүр өөртөө тохируулна. -->
+                    <Dropdown v-if="season.active.value" align="right" width="60">
+                        <template #trigger>
+                            <button
+                                type="button"
+                                class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-brand-navy-500 shadow-sm transition hover:border-brand-navy-200 hover:bg-brand-navy-50 hover:text-brand-navy-700 dark:border-slate-700 dark:bg-slate-800 dark:text-brand-navy-300 dark:hover:border-brand-navy-700 dark:hover:bg-slate-700"
+                                title="Шинэ жилийн чимэглэл"
+                                aria-label="Шинэ жилийн чимэглэл"
+                            >
+                                <span class="text-lg leading-none">❄</span>
+                            </button>
+                        </template>
+
+                        <template #content>
+                            <div class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                                Шинэ жилийн чимэглэл
+                            </div>
+
+                            <div class="px-4 pb-2">
+                                <label class="ui-label" for="season-trim-pick">Ирмэгийн чимэглэл</label>
+                                <select
+                                    id="season-trim-pick"
+                                    v-model="season.trimPref.value"
+                                    class="ui-input mt-1 py-1.5 text-sm"
+                                >
+                                    <option v-for="item in seasonTrims" :key="item.value" :value="item.value">
+                                        {{ item.label }}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <label class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60">
+                                <input v-model="season.snowPref.value" type="checkbox" class="rounded border-slate-300">
+                                <span>Цас орох</span>
+                            </label>
+
+                            <label class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60">
+                                <input v-model="season.hatPref.value" type="checkbox" class="rounded border-slate-300">
+                                <span>Логонд санта малгай</span>
+                            </label>
+
+                            <label class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60">
+                                <input v-model="season.greetingPref.value" type="checkbox" class="rounded border-slate-300">
+                                <span>Мэндчилгээ харуулах</span>
+                            </label>
+
+                            <div class="border-t border-slate-100 px-4 py-2 dark:border-slate-700">
+                                <button
+                                    type="button"
+                                    class="text-xs font-semibold text-brand-navy-600 hover:text-brand-navy-800 disabled:text-slate-400 dark:text-brand-navy-300"
+                                    :disabled="! season.customized.value"
+                                    @click="season.reset()"
+                                >
+                                    Байгууллагын тохиргоо руу буцаах
+                                </button>
+                                <p class="mt-1 text-[11px] text-slate-400">
+                                    Одоо: {{ seasonTrimLabel }}. Энэ сонголт зөвхөн таны хөтөч дээр хадгалагдана.
+                                </p>
+                            </div>
+                        </template>
+                    </Dropdown>
+
                     <button
                         type="button"
                         class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-brand-navy-200 hover:bg-brand-navy-50 hover:text-brand-navy-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:border-brand-navy-700 dark:hover:bg-slate-700 dark:hover:text-brand-navy-200"
@@ -826,10 +898,10 @@ const onLinkedSystemClick = (sys, event) => {
 
         <!-- Шинэ жилийн чимэглэл — ажлын хэсэгт саад болохгүй. -->
         <SeasonalDecor
-            v-if="seasonal.active"
-            :snow="!!seasonal.snow"
-            :lights="!!seasonal.lights"
-            :greeting="seasonal.greeting || ''"
+            v-if="season.active.value"
+            :snow="season.snow.value"
+            :trim="season.trim.value"
+            :greeting="season.greeting.value"
         />
 
         <!-- Тайлбарыг хулганы дээд талд гаргана. -->

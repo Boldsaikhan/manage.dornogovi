@@ -28,7 +28,7 @@ class SeasonalThemeTest extends TestCase
 
     public function test_auto_mode_follows_the_schedule(): void
     {
-        SeasonalTheme::save(['mode' => 'auto', 'snow' => true, 'lights' => true, 'greeting' => 'Сайхан шинэлээрэй']);
+        SeasonalTheme::save(['mode' => 'auto', 'snow' => true, 'trim' => 'garland', 'greeting' => 'Сайхан шинэлээрэй']);
 
         $this->assertTrue(SeasonalTheme::state(Carbon::parse('2026-12-20'))['active']);
         $this->assertFalse(SeasonalTheme::state(Carbon::parse('2026-08-20'))['active']);
@@ -36,25 +36,27 @@ class SeasonalThemeTest extends TestCase
 
     public function test_off_mode_hides_everything_even_in_season(): void
     {
-        SeasonalTheme::save(['mode' => 'off', 'snow' => true, 'lights' => true, 'greeting' => 'Мэнд']);
+        SeasonalTheme::save(['mode' => 'off', 'snow' => true, 'trim' => 'lights', 'hat' => true, 'greeting' => 'Мэнд']);
 
         $state = SeasonalTheme::state(Carbon::parse('2026-12-31'));
 
         $this->assertFalse($state['active']);
         $this->assertFalse($state['snow']);
-        $this->assertFalse($state['lights']);
+        $this->assertFalse($state['hat']);
+        $this->assertSame('none', $state['trim']);
         $this->assertSame('', $state['greeting'], 'Унтраалттай үед мэндчилгээ ч гарахгүй.');
     }
 
     public function test_on_mode_ignores_the_schedule(): void
     {
-        SeasonalTheme::save(['mode' => 'on', 'snow' => false, 'lights' => true, 'greeting' => 'Мэнд']);
+        SeasonalTheme::save(['mode' => 'on', 'snow' => false, 'trim' => 'branches', 'hat' => true, 'greeting' => 'Мэнд']);
 
         $state = SeasonalTheme::state(Carbon::parse('2026-07-04'));
 
         $this->assertTrue($state['active']);
         $this->assertFalse($state['snow'], 'Цасыг тусад нь унтраах боломжтой.');
-        $this->assertTrue($state['lights']);
+        $this->assertSame('branches', $state['trim']);
+        $this->assertTrue($state['hat']);
     }
 
     public function test_an_admin_can_save_the_settings(): void
@@ -65,7 +67,8 @@ class SeasonalThemeTest extends TestCase
             ->patch('/admin/seasonal-theme', [
                 'mode' => 'on',
                 'snow' => true,
-                'lights' => false,
+                'trim' => 'stars',
+                'hat' => false,
                 'greeting' => 'Шинэ жилийн мэнд!',
             ])
             ->assertRedirect();
@@ -74,7 +77,8 @@ class SeasonalThemeTest extends TestCase
 
         $this->assertSame('on', $saved['mode']);
         $this->assertTrue($saved['snow']);
-        $this->assertFalse($saved['lights']);
+        $this->assertSame('stars', $saved['trim']);
+        $this->assertFalse($saved['hat']);
         $this->assertSame('Шинэ жилийн мэнд!', $saved['greeting']);
     }
 
@@ -83,7 +87,7 @@ class SeasonalThemeTest extends TestCase
         $user = User::factory()->create(['is_admin' => false]);
 
         $this->actingAs($user)
-            ->patch('/admin/seasonal-theme', ['mode' => 'on'])
+            ->patch('/admin/seasonal-theme', ['mode' => 'on', 'trim' => 'lights'])
             ->assertForbidden();
     }
 
@@ -92,8 +96,66 @@ class SeasonalThemeTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true]);
 
         $this->actingAs($admin)
-            ->patch('/admin/seasonal-theme', ['mode' => 'сайхан'])
+            ->patch('/admin/seasonal-theme', ['mode' => 'сайхан', 'trim' => 'lights'])
             ->assertSessionHasErrors('mode');
+    }
+
+    public function test_an_unknown_trim_is_refused(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)
+            ->patch('/admin/seasonal-theme', ['mode' => 'on', 'trim' => 'гацуур'])
+            ->assertSessionHasErrors('trim');
+    }
+
+    public function test_the_old_lights_setting_becomes_a_trim(): void
+    {
+        \App\Models\AppSetting::query()->create([
+            'key' => 'theme.newyear',
+            'value' => json_encode(['mode' => 'on', 'snow' => true, 'lights' => true], JSON_UNESCAPED_UNICODE),
+        ]);
+
+        $this->assertSame('lights', SeasonalTheme::all()['trim']);
+
+        \App\Models\AppSetting::query()->where('key', 'theme.newyear')->update([
+            'value' => json_encode(['mode' => 'on', 'lights' => false], JSON_UNESCAPED_UNICODE),
+        ]);
+
+        $this->assertSame('none', SeasonalTheme::all()['trim']);
+    }
+
+    public function test_every_trim_has_a_style(): void
+    {
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        foreach (array_keys(SeasonalTheme::trims()) as $trim) {
+            if ($trim === 'none') {
+                continue;
+            }
+
+            $this->assertStringContainsString(
+                ".ui-season__trim--{$trim}",
+                $css,
+                "«{$trim}» чимэглэлийн загвар дутуу байна."
+            );
+        }
+    }
+
+    public function test_each_user_can_change_it_in_their_own_browser(): void
+    {
+        $helper = file_get_contents(resource_path('js/utils/seasonal.js'));
+
+        $this->assertStringContainsString("'manage-seasonal'", $helper);
+        $this->assertStringContainsString('export const TRIMS', $helper);
+
+        foreach (array_keys(SeasonalTheme::trims()) as $trim) {
+            $this->assertStringContainsString("'{$trim}'", $helper, "«{$trim}» сонголт цэсэнд алга.");
+        }
+
+        $layout = file_get_contents(resource_path('js/Layouts/AuthenticatedLayout.vue'));
+        $this->assertStringContainsString('season.trimPref.value', $layout);
+        $this->assertStringContainsString('season.reset()', $layout);
     }
 
     public function test_the_decoration_never_blocks_the_page(): void
@@ -115,9 +177,9 @@ class SeasonalThemeTest extends TestCase
         $layout = file_get_contents(resource_path('js/Layouts/AuthenticatedLayout.vue'));
 
         $this->assertMatchesRegularExpression(
-            '/<SantaHat v-if="seasonal\.active" \/>/',
+            '/<SantaHat v-if="season\.hat\.value" \/>/',
             $layout,
-            'Малгай зөвхөн шинэ жилийн төрх асаалттай үед гарна.'
+            'Малгай зөвхөн тухайн хэрэглэгч сонгосон үед гарна.'
         );
 
         $hat = file_get_contents(resource_path('js/Components/SantaHat.vue'));

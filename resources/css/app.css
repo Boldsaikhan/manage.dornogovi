@@ -1516,30 +1516,111 @@
     100% { transform: translate3d(var(--ui-season-drift, 2rem), 110vh, 0) rotate(360deg); opacity: 0; }
 }
 
-/* Дээд ирмэгийн гэрлэн хүрээ. */
-.ui-season__lights {
+/* ── Дээд ирмэгийн чимэглэл ──
+ *
+ * Нэг л төрөл харагдана: гэрэл, гацуурын бөмбөлөг, мөчир, эсвэл од.
+ */
+.ui-season__trim {
     position: absolute;
     inset-inline: 0;
     top: 0;
     display: flex;
     justify-content: space-around;
+    align-items: flex-start;
     padding-inline: theme('spacing.4');
 }
 
-.ui-season__bulb {
+.ui-season__piece {
+    display: block;
+    line-height: 1;
+}
+
+/* Гэрэл — анивчих өнгөт цэгүүд. */
+.ui-season__trim--lights .ui-season__piece {
     width: theme('spacing.2');
     height: theme('spacing.2');
     border-radius: theme('borderRadius.full');
     animation: ui-season-blink 2.4s ease-in-out infinite;
 }
 
-.ui-season__bulb:nth-child(3n+1) { @apply bg-brand-orange-500; }
-.ui-season__bulb:nth-child(3n+2) { @apply bg-brand-navy-400; }
-.ui-season__bulb:nth-child(3n+3) { @apply bg-emerald-400; }
+.ui-season__trim--lights .ui-season__piece:nth-child(3n+1) { @apply bg-brand-orange-500; }
+.ui-season__trim--lights .ui-season__piece:nth-child(3n+2) { @apply bg-brand-navy-400; }
+.ui-season__trim--lights .ui-season__piece:nth-child(3n+3) { @apply bg-emerald-400; }
+
+/* Гацуурын чимэглэл — утсанд өлгөөтэй бөмбөлгүүд. */
+.ui-season__trim--garland .ui-season__piece {
+    position: relative;
+    width: theme('spacing.2');
+    padding-top: var(--ui-season-drop, 1rem);
+    transform-origin: top center;
+    animation: ui-season-sway 3.6s ease-in-out infinite;
+}
+
+/* Унжсан утас. */
+.ui-season__trim--garland .ui-season__piece::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1px;
+    height: var(--ui-season-drop, 1rem);
+    @apply bg-slate-300 dark:bg-slate-600;
+}
+
+/* Бөмбөлөг. */
+.ui-season__trim--garland .ui-season__piece::after {
+    content: '';
+    display: block;
+    width: theme('spacing.2');
+    height: theme('spacing.2');
+    border-radius: theme('borderRadius.full');
+    box-shadow: inset -1px -1px 2px rgb(15 23 42 / 0.3);
+}
+
+.ui-season__trim--garland .ui-season__piece:nth-child(3n+1)::after { @apply bg-rose-500; }
+.ui-season__trim--garland .ui-season__piece:nth-child(3n+2)::after { @apply bg-brand-orange-500; }
+.ui-season__trim--garland .ui-season__piece:nth-child(3n+3)::after { @apply bg-emerald-500; }
+
+/* Гацуурын мөчир — дээрээс унжсан ногоон шилмүүс. */
+.ui-season__trim--branches .ui-season__piece {
+    font-size: theme('fontSize.xl');
+    transform-origin: top center;
+    animation: ui-season-sway 5s ease-in-out infinite;
+    @apply text-emerald-600 dark:text-emerald-500;
+}
+
+.ui-season__trim--branches .ui-season__piece::before {
+    content: '🌲';
+    display: block;
+    transform: rotate(180deg);
+}
+
+/* Одод — зөөлөн гялалзана. */
+.ui-season__trim--stars .ui-season__piece {
+    font-size: theme('fontSize.sm');
+    margin-top: var(--ui-season-drop, 1rem);
+    animation: ui-season-twinkle 2.8s ease-in-out infinite;
+    @apply text-brand-orange-500;
+}
+
+.ui-season__trim--stars .ui-season__piece::before {
+    content: '✦';
+    display: block;
+}
 
 @keyframes ui-season-blink {
     0%, 100% { opacity: 0.35; box-shadow: none; }
     50% { opacity: 1; box-shadow: 0 0 10px 2px currentColor; }
+}
+
+@keyframes ui-season-sway {
+    0%, 100% { transform: rotate(-5deg); }
+    50% { transform: rotate(5deg); }
+}
+
+@keyframes ui-season-twinkle {
+    0%, 100% { opacity: 0.3; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.15); }
 }
 
 /* Мэндчилгээний тууз — булангийн жижиг тэмдэглэгээ. */
@@ -1567,7 +1648,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .ui-season__flake,
-    .ui-season__bulb,
+    .ui-season__piece,
     .ui-season__greeting,
     .ui-season__greeting-mark {
         animation: none;
