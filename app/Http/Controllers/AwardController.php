@@ -31,7 +31,6 @@ class AwardController extends Controller
         abort_unless(ModuleAccess::canView($request->user(), self::MODULE), 403);
 
         $tab = $this->normalizeTab((string) $request->query('tab', 'state_high'));
-        $subtype = $this->normalizeSubtypeFilter($tab, (string) $request->query('subtype', ''));
 
         /*
          * Он заагаагүй бол бүх оныг харуулна — хуудас бүрт 100 мөр тул
@@ -46,10 +45,6 @@ class AwardController extends Controller
 
         if ($year !== null) {
             $query->where('year', $year);
-        }
-
-        if ($subtype !== '') {
-            $query->where('subtype', $subtype);
         }
 
         ModuleOwnScope::apply($query, $request->user(), self::MODULE);
@@ -96,7 +91,6 @@ class AwardController extends Controller
         return Inertia::render('Modules/Awards', [
             'tab' => $tab,
             'tabs' => fn () => $this->tabCounts($request),
-            'subtype' => $subtype,
             'subtypes' => fn () => $this->subtypeOptions($tab),
             'year' => $year,
             'yearAll' => $yearAll,
@@ -153,11 +147,7 @@ class AwardController extends Controller
         $this->log($award, 'created');
 
         return redirect()
-            ->route('awards.index', array_filter([
-                'tab' => $data['category'],
-                'subtype' => $data['subtype'] ?? null,
-                'year' => $data['year'] ?? null,
-            ]))
+            ->route('awards.index', $this->viewParams($request, $data['category']))
             ->with('success', 'Шагналын бүртгэл хадгалагдлаа.');
     }
 
@@ -183,17 +173,11 @@ class AwardController extends Controller
         abort_unless(ModuleOwnScope::allows($request->user(), self::MODULE, $award), 403);
 
         $tab = $award->category;
-        $subtype = $award->subtype;
-        $year = $award->year;
         $this->log($award, 'deleted');
         $award->delete();
 
         return redirect()
-            ->route('awards.index', array_filter([
-                'tab' => $tab,
-                'subtype' => $subtype,
-                'year' => $year,
-            ]))
+            ->route('awards.index', $this->viewParams($request, $tab))
             ->with('success', 'Устгалаа.');
     }
 
@@ -356,16 +340,11 @@ class AwardController extends Controller
 
         $tab = $this->normalizeTab((string) $request->query('tab', 'state_high'));
         $year = $this->normalizeYear($request->query('year'));
-        $subtype = $this->normalizeSubtypeFilter($tab, (string) $request->query('subtype', ''));
 
         $query = Award::query()->orderByDesc(Award::sortKey())->where('category', $tab);
 
         if ($year !== null) {
             $query->where('year', $year);
-        }
-
-        if ($subtype !== '') {
-            $query->where('subtype', $subtype);
         }
 
         ModuleOwnScope::apply($query, $request->user(), self::MODULE);
@@ -388,7 +367,9 @@ class AwardController extends Controller
             );
         }
 
-        $title = $this->exportTitle($tab, $subtype, $year);
+        // Төрлийг ТӨРӨЛ баганын шүүлтээс авна — тусдаа хаягийн утга байхаа больсон.
+        $subtypeLabel = (string) (((array) $request->query('f', []))['subtype_label'] ?? '');
+        $title = $this->exportTitle($tab, $subtypeLabel, $year);
         $tmp = tempnam(sys_get_temp_dir(), 'award_export_');
 
         try {
@@ -1202,12 +1183,38 @@ class AwardController extends Controller
         return in_array($subtype, $allowed, true) ? $subtype : '';
     }
 
-    private function exportTitle(string $tab, string $subtype, ?int $year): string
+    /**
+     * Мөр нэмэх, устгасны дараа буцах хаяг.
+     *
+     * Хэрэглэгчийн үзэж байсан харагдацыг хэвээр хадгална — он, багананы
+     * хайлт хоёр дагана. Хуудасны дугаарыг авчрахгүй: шинэ мөр эхний
+     * хуудсанд ордог тул тэндээс нь шууд харагдана.
+     *
+     * @return array<string, mixed>
+     */
+    private function viewParams(Request $request, string $tab): array
+    {
+        $params = ['tab' => $tab];
+
+        $year = $request->query('year');
+        if ($year !== null && $year !== '') {
+            $params['year'] = $year;
+        }
+
+        $filters = (array) $request->query('f', []);
+        if ($filters !== []) {
+            $params['f'] = $filters;
+        }
+
+        return $params;
+    }
+
+    private function exportTitle(string $tab, string $subtypeLabel, ?int $year): string
     {
         $base = Award::CATEGORIES[$tab] ?? 'Шагнал';
 
-        if ($subtype !== '' && isset(Award::SUBTYPES[$subtype])) {
-            $base .= ' — '.Award::SUBTYPES[$subtype];
+        if ($subtypeLabel !== '' && in_array($subtypeLabel, Award::SUBTYPES, true)) {
+            $base .= ' — '.$subtypeLabel;
         }
 
         if ($year !== null) {
