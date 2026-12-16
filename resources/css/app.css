@@ -1472,3 +1472,109 @@
         animation: none;
     }
 }
+
+/* ───────── Шинэ жилийн төрх ─────────
+ *
+ * Админ «Системийн тохиргоо → Шинэ жилийн төрх» хэсгээс асаана.
+ * Ажлын хэсгийг бүрхэхгүй — бүх давхарга нь үйлдэл дамжуулдаг.
+ */
+.ui-season {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Цас — хэмжээ, хурд, эхлэх цаг нь мөр бүрт өөр. */
+.ui-season__flake {
+    position: absolute;
+    top: -8%;
+    color: theme('colors.white');
+    opacity: 0;
+    animation-name: ui-season-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    will-change: transform;
+}
+
+.dark .ui-season__flake {
+    color: theme('colors.slate.100');
+}
+
+/* Цайвар дэвсгэр дээр цагаан цас алга болохгүйн тулд бага зэрэг сүүдэртэй. */
+.ui-season__flake::before {
+    content: '❄';
+    display: block;
+    filter: drop-shadow(0 1px 1px rgb(15 23 42 / 0.25));
+}
+
+@keyframes ui-season-fall {
+    0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+    10% { opacity: 0.9; }
+    90% { opacity: 0.9; }
+    100% { transform: translate3d(var(--ui-season-drift, 2rem), 110vh, 0) rotate(360deg); opacity: 0; }
+}
+
+/* Дээд ирмэгийн гэрлэн хүрээ. */
+.ui-season__lights {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    display: flex;
+    justify-content: space-around;
+    padding-inline: theme('spacing.4');
+}
+
+.ui-season__bulb {
+    width: theme('spacing.2');
+    height: theme('spacing.2');
+    border-radius: theme('borderRadius.full');
+    animation: ui-season-blink 2.4s ease-in-out infinite;
+}
+
+.ui-season__bulb:nth-child(3n+1) { @apply bg-brand-orange-500; }
+.ui-season__bulb:nth-child(3n+2) { @apply bg-brand-navy-400; }
+.ui-season__bulb:nth-child(3n+3) { @apply bg-emerald-400; }
+
+@keyframes ui-season-blink {
+    0%, 100% { opacity: 0.35; box-shadow: none; }
+    50% { opacity: 1; box-shadow: 0 0 10px 2px currentColor; }
+}
+
+/* Мэндчилгээний тууз — булангийн жижиг тэмдэглэгээ. */
+.ui-season__greeting {
+    @apply pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-full
+        border border-brand-orange-300 bg-white/90 px-3 py-1.5 text-xs font-semibold
+        text-brand-navy-800 shadow-soft backdrop-blur-sm
+        dark:border-brand-orange-700 dark:bg-slate-900/90 dark:text-brand-navy-200;
+    animation: ui-season-greeting-in 0.6s ease-out both;
+}
+
+.ui-season__greeting-mark {
+    animation: ui-season-swing 2.8s ease-in-out infinite;
+}
+
+@keyframes ui-season-greeting-in {
+    from { opacity: 0; transform: translateY(0.75rem); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes ui-season-swing {
+    0%, 100% { transform: rotate(-8deg); }
+    50% { transform: rotate(8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-season__flake,
+    .ui-season__bulb,
+    .ui-season__greeting,
+    .ui-season__greeting-mark {
+        animation: none;
+    }
+
+    /* Хөдөлгөөнгүй үед цас нь дэлгэцэнд өлгөөтэй үлдэхгүй. */
+    .ui-season__flake {
+        display: none;
+    }
+}

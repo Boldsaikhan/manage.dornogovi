@@ -9,6 +9,7 @@ use App\Services\Ai\AiSettings;
 use App\Support\AppLock;
 use App\Support\ModuleAccess;
 use App\Support\NavBadges;
+use App\Support\SeasonalTheme;
 use App\Support\Vault;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -85,6 +86,7 @@ class HandleInertiaRequests extends Middleware
                     'canUpload' => (bool) $request->user()->is_admin,
                 ];
             },
+            'seasonal' => fn () => SeasonalTheme::state(),
             'nav' => fn () => $this->navigation($request),
             'moduleNav' => fn () => ModuleAccess::navFor($request->user()),
             'navBadges' => fn () => NavBadges::for($request->user()),

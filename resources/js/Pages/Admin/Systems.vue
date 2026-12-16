@@ -19,6 +19,7 @@ const props = defineProps({
     aiModules: { type: Array, default: () => [] },
     verify: { type: Object, default: () => ({}) },
     desktop: { type: Object, default: () => ({}) },
+    seasonalTheme: { type: Object, default: () => ({}) },
     genitiveWords: { type: Array, default: () => [] },
     vaultUsers: { type: Array, default: () => [] },
 });
@@ -42,6 +43,33 @@ const desktopSize = computed(() => {
 
 const saveDesktop = () => {
     desktopForm.patch(route('admin.desktop-settings.update'), { preserveScroll: true });
+};
+
+/* ── Шинэ жилийн төрх ────────────────────────────────────────────────
+ *
+ * «Хуваарь» горимд 12/15-аас 1/15 хүртэл өөрөө асч, дараа нь унтарна.
+ */
+const seasonalForm = useForm({
+    mode: props.seasonalTheme.mode ?? 'auto',
+    snow: Boolean(props.seasonalTheme.snow),
+    lights: Boolean(props.seasonalTheme.lights),
+    greeting: props.seasonalTheme.greeting ?? '',
+});
+
+const SEASON_MODES = [
+    { value: 'off', label: 'Унтраах', hint: 'Чимэглэл огт харагдахгүй.' },
+    { value: 'auto', label: 'Хуваариар', hint: '12 сарын 15-наас 1 сарын 15 хүртэл өөрөө асна.' },
+    { value: 'on', label: 'Асаах', hint: 'Хуваариас үл хамааран үргэлж асаалттай.' },
+];
+
+/** Тохиргоог хадгалахаас өмнө яг одоо харагдах эсэх. */
+const seasonalLive = computed(() => (
+    seasonalForm.mode === 'on'
+    || (seasonalForm.mode === 'auto' && Boolean(props.seasonalTheme.in_season))
+));
+
+const saveSeasonal = () => {
+    seasonalForm.patch(route('admin.seasonal-theme.update'), { preserveScroll: true });
 };
 
 const page = usePage();
@@ -117,6 +145,7 @@ const SETTINGS_TABS = [
     { id: 'verify', label: 'Утсаар сэргээх' },
     { id: 'push', label: 'Push мэдэгдэл' },
     { id: 'desktop', label: 'Ширээний програм' },
+    { id: 'newyear', label: 'Шинэ жилийн төрх' },
     { id: 'vault', label: 'Нэвтрэх мэдээллийн сан' },
     { id: 'genitive', label: 'Тийн ялгал' },
     { id: 'systems', label: 'Гадны системүүд' },
@@ -1238,6 +1267,100 @@ const saveAi = () => {
                 </div>
 
                 <button type="submit" class="ui-btn-primary" :disabled="desktopForm.processing">
+                    Тохиргоо хадгалах
+                </button>
+            </form>
+        </section>
+
+        <section
+            v-show="activeTab === 'newyear'"
+            class="rounded-xl border border-brand-navy-100 bg-white p-5 shadow-sm"
+            role="tabpanel"
+        >
+            <div class="mb-4">
+                <h2 class="text-base font-semibold text-brand-navy-900">Шинэ жилийн төрх</h2>
+                <p class="mt-1 max-w-2xl text-sm text-brand-navy-400">
+                    Баярын өдрүүдэд системд цас, гэрлэн чимэглэл нэмнэ. Чимэглэл нь
+                    зөвхөн дэлгэцийн гадна давхаргад байх тул ажлын хэсэгт саад
+                    болохгүй. Хөдөлгөөн багасгах тохиргоотой хэрэглэгчид чимэглэл
+                    амгалан харагдана.
+                </p>
+            </div>
+
+            <form class="max-w-xl space-y-4" @submit.prevent="saveSeasonal">
+                <div
+                    class="rounded-xl border px-4 py-3 text-sm"
+                    :class="seasonalLive
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border-slate-200 bg-slate-50 text-slate-600'"
+                >
+                    <template v-if="seasonalLive">Яг одоо асаалттай байна.</template>
+                    <template v-else-if="seasonalForm.mode === 'auto'">
+                        Хуваарийн хугацаа болоогүй тул одоо унтраалттай.
+                    </template>
+                    <template v-else>Одоо унтраалттай.</template>
+                </div>
+
+                <div>
+                    <span class="ui-label">Горим</span>
+                    <div class="mt-1 space-y-2">
+                        <label
+                            v-for="item in SEASON_MODES"
+                            :key="item.value"
+                            class="flex items-start gap-2 text-sm text-slate-700"
+                        >
+                            <input
+                                v-model="seasonalForm.mode"
+                                type="radio"
+                                :value="item.value"
+                                class="mt-0.5 border-slate-300"
+                            >
+                            <span>
+                                <b>{{ item.label }}</b>
+                                <span class="block text-xs text-slate-500">{{ item.hint }}</span>
+                            </span>
+                        </label>
+                    </div>
+                    <InputError :message="seasonalForm.errors.mode" class="mt-1" />
+                </div>
+
+                <label class="flex items-start gap-2 text-sm text-slate-700">
+                    <input v-model="seasonalForm.snow" type="checkbox" class="mt-0.5 rounded border-slate-300">
+                    <span>
+                        <b>Цас орох</b>
+                        <span class="block text-xs text-slate-500">
+                            Дэлгэцийн дээд талаас цасан ширхэг зөөлөн буух эффект.
+                        </span>
+                    </span>
+                </label>
+
+                <label class="flex items-start gap-2 text-sm text-slate-700">
+                    <input v-model="seasonalForm.lights" type="checkbox" class="mt-0.5 rounded border-slate-300">
+                    <span>
+                        <b>Гэрлэн чимэглэл</b>
+                        <span class="block text-xs text-slate-500">
+                            Дэлгэцийн дээд ирмэгт анивчих өнгөт гэрлүүд.
+                        </span>
+                    </span>
+                </label>
+
+                <div>
+                    <label class="ui-label" for="season-greeting">Мэндчилгээ</label>
+                    <input
+                        id="season-greeting"
+                        v-model="seasonalForm.greeting"
+                        type="text"
+                        class="ui-input"
+                        maxlength="80"
+                        placeholder="Шинэ жилийн мэнд хүргэе!"
+                    >
+                    <p class="mt-1 text-xs text-slate-500">
+                        Зүүн доод буланд жижиг туузаар гарна. Хоосон бол гарахгүй.
+                    </p>
+                    <InputError :message="seasonalForm.errors.greeting" class="mt-1" />
+                </div>
+
+                <button type="submit" class="ui-btn-primary" :disabled="seasonalForm.processing">
                     Тохиргоо хадгалах
                 </button>
             </form>
