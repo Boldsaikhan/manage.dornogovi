@@ -12,6 +12,7 @@ use App\Models\UserModulePermission;
 use App\Services\HeltesAccountProvisioner;
 use App\Services\Sms\SmsSender;
 use App\Support\ModuleAccess;
+use App\Support\ModuleVisibility;
 use App\Support\RootAdmin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class UserAccessController extends Controller
                 [[
                     'key' => $m['key'],
                     'label' => $m['label'],
+                    'disabled' => ! ModuleVisibility::isEnabled($m['key']),
                     'own_scope' => ModuleAccess::supportsOwnScope($m['key']),
                     'own_levels' => $m['own_levels'] ?? null,
                     'unit_scope' => ModuleAccess::supportsUnitScope($m['key']),
@@ -43,6 +45,7 @@ class UserAccessController extends Controller
                     ->map(fn (array $sub) => [
                         'key' => $sub['key'],
                         'label' => $sub['label'],
+                        'disabled' => ! ModuleVisibility::isEnabled($sub['parent']),
                         'own_scope' => $sub['own_scope'],
                         'own_levels' => $sub['own_levels'],
                         'unit_scope' => $sub['unit_scope'] ?? false,
