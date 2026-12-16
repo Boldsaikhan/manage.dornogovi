@@ -7,6 +7,7 @@ use App\Models\AiMessage;
 use App\Services\Ai\AiRateLimiter;
 use App\Services\Ai\AiSettings;
 use App\Services\Ai\AssistantService;
+use App\Support\QuickJump;
 use App\Support\ModuleAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -154,6 +155,19 @@ class AiAssistantController extends Controller
                 'time' => optional($m->created_at)->format('H:i'),
             ])
             ->all();
+    }
+
+    /**
+     * Толгой самбарын хайлт — бичсэн үгээр холбогдох цэс, мөр рүү үсэрнэ.
+     */
+    public function jump(Request $request): JsonResponse
+    {
+        $query = (string) $request->query('q', '');
+
+        return response()->json([
+            'query' => $query,
+            'hits' => QuickJump::search($request->user(), $query),
+        ]);
     }
 
     public function confirm(Request $request, AssistantService $assistant): RedirectResponse

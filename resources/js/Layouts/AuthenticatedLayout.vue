@@ -15,6 +15,7 @@ import SectionLoader from '@/Components/SectionLoader.vue';
 import SeasonalDecor from '@/Components/SeasonalDecor.vue';
 import SantaHat from '@/Components/SantaHat.vue';
 import SeasonTrimIcon from '@/Components/SeasonTrimIcon.vue';
+import QuickJump from '@/Components/QuickJump.vue';
 import SystemCredentialModal from '@/Components/SystemCredentialModal.vue';
 import { useTheme } from '@/utils/theme';
 import { useSeasonal, TRIMS } from '@/utils/seasonal';
@@ -113,6 +114,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     stopLoaderTimer();
+    window.removeEventListener('keydown', onJumpShortcut);
     unsubscribe.forEach((off) => off?.());
     unsubscribe = [];
 });
@@ -140,11 +142,25 @@ const seasonTrims = TRIMS;
 const seasonTrimLabel = computed(() => (
     TRIMS.find((item) => item.value === season.trim.value)?.label ?? 'Чимэглэлгүй'
 ));
+const quickJump = ref(null);
+const jumpPlaceholder = computed(() => (
+    `${page.props.aiAssistant?.name || 'Manage AI'} — хайх, цэс рүү үсрэх…`
+));
+
+/** Ctrl/Cmd + K — хайлтын талбар руу шууд орно. */
+const onJumpShortcut = (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        quickJump.value?.focus();
+    }
+};
+
 const themeLabel = computed(() => (
     themeMode.value === 'light' ? 'Цайвар' : themeMode.value === 'dark' ? 'Бараан' : 'Систем'
 ));
 
 onMounted(() => {
+    window.addEventListener('keydown', onJumpShortcut);
     publishSystemHosts();
     try {
         sidebarCollapsed.value = localStorage.getItem(SIDEBAR_COLLAPSE_KEY) !== '0';
@@ -728,6 +744,9 @@ const onLinkedSystemClick = (sys, event) => {
                         </slot>
                     </h1>
                 </div>
+
+                <!-- Бичсэн үгээр холбогдох цэс, бүртгэл рүү үсэрнэ. -->
+                <QuickJump ref="quickJump" class="ml-3" :placeholder="jumpPlaceholder" />
 
                 <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
                     <QrScanButton />
