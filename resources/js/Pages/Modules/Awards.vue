@@ -15,7 +15,6 @@ import { cellMatchesFilter, EMPTY_FILTER_HINT, EMPTY_FILTER_PLACEHOLDER } from '
 const props = defineProps({
     tab: { type: String, default: 'state_high' },
     tabs: { type: Array, default: () => [] },
-    subtype: { type: String, default: '' },
     subtypes: { type: Array, default: () => [] },
     year: { type: Number, default: null },
     yearAll: { type: Boolean, default: false },
@@ -380,7 +379,7 @@ watch(() => props.columns, () => {
 }, { immediate: true, deep: true });
 watch(() => props.awardTypeRows, syncTypeNameDrafts, { immediate: true, deep: true });
 
-watch(() => [props.tab, props.subtype, props.year, props.yearAll], () => {
+watch(() => [props.tab, props.year, props.yearAll], () => {
     skipFilterReload = true;
     undoStack.value = [];
     redoStack.value = [];
@@ -437,7 +436,6 @@ const queryParams = (overrides = {}) => {
     const f = activeFilterParams();
     const params = {
         tab: props.tab,
-        ...(props.subtype ? { subtype: props.subtype } : {}),
         ...(props.yearAll ? { year: 'all' } : (props.year ? { year: props.year } : {})),
         ...(props.yearAll && props.page > 1 ? { page: props.page } : {}),
         ...(props.yearAll && Object.keys(f).length ? { f } : {}),
@@ -495,9 +493,22 @@ const exportUrl = computed(() => {
     });
 });
 
+/**
+ * Шинэ мөрийн төрөл.
+ *
+ * ТӨРӨЛ баганад «Жуух» гэж шүүж байгаад мөр нэмэхэд тэр мөр нь жуух
+ * байх ёстой — эс тэгвээс шүүлтэд таарахгүй тул шууд алга болно.
+ */
 const defaultSubtype = () => {
-    if (props.subtype) {
-        return props.subtype;
+    const column = props.columns.find((col) => col.input === 'subtype');
+    const label = column ? String(filters[column.key] ?? '').trim() : '';
+
+    if (label !== '') {
+        const picked = props.subtypes.find((item) => item.label === label);
+
+        if (picked) {
+            return picked.value;
+        }
     }
 
     const list = props.categorySubtypes[props.tab] || [];
@@ -523,7 +534,7 @@ const addRow = () => {
         payload.subtype = subtype;
     }
 
-    useForm(payload).post(route('awards.store'), {
+    useForm(payload).post(route('awards.store', queryParams({ page: undefined })), {
         preserveScroll: true,
         onSuccess: () => {
             const added = props.rows.find((row) => ! before.includes(row.id));
@@ -778,7 +789,7 @@ const destroyRow = (id) => {
     }
 
     editingRows.value = editingRows.value.filter((value) => value !== id);
-    router.delete(route('awards.destroy', id), { preserveScroll: true });
+    router.delete(route('awards.destroy', { award: id, ...queryParams({ page: undefined }) }), { preserveScroll: true });
 };
 
 /*
