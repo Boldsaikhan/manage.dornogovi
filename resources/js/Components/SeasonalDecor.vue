@@ -24,8 +24,9 @@ const snowflakes = computed(() => Array.from({ length: props.flakes }, (_, i) =>
         style: {
             left: `${(seed * 100).toFixed(2)}%`,
             fontSize: `${(0.5 + other * 0.8).toFixed(2)}rem`,
-            animationDuration: `${(10 + seed * 12).toFixed(1)}s`,
-            animationDelay: `-${(other * 20).toFixed(1)}s`,
+            // Удаан буух тусам тайван харагдана.
+            animationDuration: `${(20 + seed * 16).toFixed(1)}s`,
+            animationDelay: `-${(other * 36).toFixed(1)}s`,
             '--ui-season-drift': `${(other * 8 - 4).toFixed(1)}rem`,
         },
     };
