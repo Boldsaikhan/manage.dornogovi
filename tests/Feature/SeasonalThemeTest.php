@@ -109,4 +109,19 @@ class SeasonalThemeTest extends TestCase
         $component = file_get_contents(resource_path('js/Components/SeasonalDecor.vue'));
         $this->assertStringContainsString('aria-hidden="true"', $component);
     }
+
+    public function test_the_logo_wears_a_hat_only_while_the_theme_is_on(): void
+    {
+        $layout = file_get_contents(resource_path('js/Layouts/AuthenticatedLayout.vue'));
+
+        $this->assertMatchesRegularExpression(
+            '/<SantaHat v-if="seasonal\.active" \/>/',
+            $layout,
+            'Малгай зөвхөн шинэ жилийн төрх асаалттай үед гарна.'
+        );
+
+        $hat = file_get_contents(resource_path('js/Components/SantaHat.vue'));
+        $this->assertStringContainsString('aria-hidden="true"', $hat);
+        $this->assertStringContainsString('pointer-events-none', $hat);
+    }
 }

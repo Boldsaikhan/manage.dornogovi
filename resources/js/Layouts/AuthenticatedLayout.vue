@@ -13,6 +13,7 @@ import AppLockGate from '@/Components/AppLockGate.vue';
 import HoverTip from '@/Components/HoverTip.vue';
 import SectionLoader from '@/Components/SectionLoader.vue';
 import SeasonalDecor from '@/Components/SeasonalDecor.vue';
+import SantaHat from '@/Components/SantaHat.vue';
 import SystemCredentialModal from '@/Components/SystemCredentialModal.vue';
 import { useTheme } from '@/utils/theme';
 
@@ -454,7 +455,11 @@ const onLinkedSystemClick = (sys, event) => {
                     :class="navCollapsed ? 'lg:flex-none lg:justify-center lg:px-2' : ''"
                     :title="navCollapsed ? 'manage дотоод систем' : undefined"
                 >
-                    <StateEmblem class="h-10 w-10 shrink-0" />
+                    <span class="relative shrink-0">
+                        <StateEmblem class="h-10 w-10" />
+                        <!-- Шинэ жилийн малгай — логоны зүүн дээд буланд. -->
+                        <SantaHat v-if="seasonal.active" />
+                    </span>
                     <div
                         class="min-w-0 leading-tight"
                         :class="navCollapsed ? 'lg:hidden' : ''"
