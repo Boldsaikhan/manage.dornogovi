@@ -52,9 +52,14 @@ const saveDesktop = () => {
 const seasonalForm = useForm({
     mode: props.seasonalTheme.mode ?? 'auto',
     snow: Boolean(props.seasonalTheme.snow),
-    lights: Boolean(props.seasonalTheme.lights),
+    trim: props.seasonalTheme.trim ?? 'lights',
+    hat: Boolean(props.seasonalTheme.hat),
     greeting: props.seasonalTheme.greeting ?? '',
 });
+
+/** Ирмэгийн чимэглэлийн сонголтууд — серверээс ирнэ. */
+const seasonTrims = computed(() => Object.entries(props.seasonalTheme.trims || {})
+    .map(([value, label]) => ({ value, label })));
 
 const SEASON_MODES = [
     { value: 'off', label: 'Унтраах', hint: 'Чимэглэл огт харагдахгүй.' },
@@ -1280,10 +1285,12 @@ const saveAi = () => {
             <div class="mb-4">
                 <h2 class="text-base font-semibold text-brand-navy-900">Шинэ жилийн төрх</h2>
                 <p class="mt-1 max-w-2xl text-sm text-brand-navy-400">
-                    Баярын өдрүүдэд системд цас, гэрлэн чимэглэл нэмнэ. Чимэглэл нь
-                    зөвхөн дэлгэцийн гадна давхаргад байх тул ажлын хэсэгт саад
-                    болохгүй. Хөдөлгөөн багасгах тохиргоотой хэрэглэгчид чимэглэл
-                    амгалан харагдана.
+                    Энэ бол <b>байгууллагын ерөнхий тохиргоо</b> — шинээр нэвтэрсэн
+                    бүх хэрэглэгч үүгээр эхэлнэ. Хүсвэл хэрэглэгч бүр толгой самбарын
+                    ❄ товчноос өөртөө тохируулж, дараа нь ерөнхий тохиргоо руугаа
+                    буцааж болно. Чимэглэл нь зөвхөн дэлгэцийн гадна давхаргад байх
+                    тул ажлын хэсэгт саад болохгүй. Хөдөлгөөн багасгах тохиргоотой
+                    хэрэглэгчид чимэглэл амгалан харагдана.
                 </p>
             </div>
 
@@ -1334,12 +1341,25 @@ const saveAi = () => {
                     </span>
                 </label>
 
+                <div>
+                    <label class="ui-label" for="season-trim">Ирмэгийн чимэглэл</label>
+                    <select id="season-trim" v-model="seasonalForm.trim" class="ui-input">
+                        <option v-for="item in seasonTrims" :key="item.value" :value="item.value">
+                            {{ item.label }}
+                        </option>
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Дэлгэцийн дээд ирмэгт юу харагдахыг сонгоно.
+                    </p>
+                    <InputError :message="seasonalForm.errors.trim" class="mt-1" />
+                </div>
+
                 <label class="flex items-start gap-2 text-sm text-slate-700">
-                    <input v-model="seasonalForm.lights" type="checkbox" class="mt-0.5 rounded border-slate-300">
+                    <input v-model="seasonalForm.hat" type="checkbox" class="mt-0.5 rounded border-slate-300">
                     <span>
-                        <b>Гэрлэн чимэглэл</b>
+                        <b>Логонд санта малгай</b>
                         <span class="block text-xs text-slate-500">
-                            Дэлгэцийн дээд ирмэгт анивчих өнгөт гэрлүүд.
+                            Хажуугийн цэсний эмблем дээр улаан малгай өмсөнө.
                         </span>
                     </span>
                 </label>

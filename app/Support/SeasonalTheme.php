@@ -28,7 +28,23 @@ class SeasonalTheme
     }
 
     /**
-     * @return array{mode: string, snow: bool, lights: bool, greeting: string}
+     * Дэлгэцийн дээд ирмэгийн чимэглэл — нэгийг нь сонгоно.
+     *
+     * @return array<string, string>
+     */
+    public static function trims(): array
+    {
+        return [
+            'none' => 'Чимэглэлгүй',
+            'lights' => 'Гэрлэн чимэглэл',
+            'garland' => 'Гацуурын чимэглэл',
+            'branches' => 'Гацуурын мөчир',
+            'stars' => 'Гялалзах одод',
+        ];
+    }
+
+    /**
+     * @return array{mode: string, snow: bool, trim: string, hat: bool, greeting: string}
      */
     public static function all(): array
     {
@@ -44,27 +60,35 @@ class SeasonalTheme
 
         $mode = (string) ($saved['mode'] ?? 'auto');
 
+        // Хуучин «lights» тохиргоог ирмэгийн чимэглэл рүү шилжүүлнэ.
+        $trim = array_key_exists('trim', $saved)
+            ? (string) $saved['trim']
+            : (($saved['lights'] ?? true) ? 'lights' : 'none');
+
         return [
             'mode' => in_array($mode, self::modes(), true) ? $mode : 'auto',
             'snow' => (bool) ($saved['snow'] ?? true),
-            'lights' => (bool) ($saved['lights'] ?? true),
+            'trim' => array_key_exists($trim, self::trims()) ? $trim : 'lights',
+            'hat' => (bool) ($saved['hat'] ?? true),
             'greeting' => (string) ($saved['greeting'] ?? 'Шинэ жилийн мэнд хүргэе!'),
         ];
     }
 
     /**
-     * @param  array{mode?: string, snow?: bool, lights?: bool, greeting?: string}  $values
+     * @param  array{mode?: string, snow?: bool, trim?: string, hat?: bool, greeting?: string}  $values
      */
     public static function save(array $values): void
     {
         $mode = (string) ($values['mode'] ?? 'auto');
+        $trim = (string) ($values['trim'] ?? 'lights');
 
         AppSetting::query()->updateOrCreate(
             ['key' => self::KEY],
             ['value' => json_encode([
                 'mode' => in_array($mode, self::modes(), true) ? $mode : 'auto',
                 'snow' => (bool) ($values['snow'] ?? false),
-                'lights' => (bool) ($values['lights'] ?? false),
+                'trim' => array_key_exists($trim, self::trims()) ? $trim : 'lights',
+                'hat' => (bool) ($values['hat'] ?? false),
                 'greeting' => trim((string) ($values['greeting'] ?? '')),
             ], JSON_UNESCAPED_UNICODE)]
         );
@@ -91,7 +115,10 @@ class SeasonalTheme
     /**
      * Хуудсанд дамжуулах төлөв.
      *
-     * @return array{active: bool, snow: bool, lights: bool, greeting: string}
+     * Эдгээр нь байгууллагын ерөнхий тохиргоо. Хэрэглэгч бүр өөрийн
+     * хөтөч дээрээ үүнийг дарж өөрчилж болно.
+     *
+     * @return array{active: bool, snow: bool, trim: string, hat: bool, greeting: string}
      */
     public static function state(?Carbon $now = null): array
     {
@@ -103,7 +130,8 @@ class SeasonalTheme
         return [
             'active' => $active,
             'snow' => $active && $saved['snow'],
-            'lights' => $active && $saved['lights'],
+            'trim' => $active ? $saved['trim'] : 'none',
+            'hat' => $active && $saved['hat'],
             'greeting' => $active ? $saved['greeting'] : '',
         ];
     }

@@ -75,6 +75,7 @@ class SystemSettingsController extends Controller
             'seasonalTheme' => [
                 ...SeasonalTheme::all(),
                 'in_season' => SeasonalTheme::inSeason(),
+                'trims' => SeasonalTheme::trims(),
             ],
             'menus' => ModuleVisibility::forAdmin(),
             'menuGroups' => ModuleVisibility::groupsForAdmin(),
@@ -222,7 +223,8 @@ class SystemSettingsController extends Controller
         $data = $request->validate([
             'mode' => ['required', Rule::in(SeasonalTheme::modes())],
             'snow' => ['boolean'],
-            'lights' => ['boolean'],
+            'trim' => ['required', Rule::in(array_keys(SeasonalTheme::trims()))],
+            'hat' => ['boolean'],
             'greeting' => ['nullable', 'string', 'max:80'],
         ]);
 

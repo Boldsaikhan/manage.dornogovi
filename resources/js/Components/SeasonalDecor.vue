@@ -9,9 +9,9 @@ import { computed } from 'vue';
  */
 const props = defineProps({
     snow: { type: Boolean, default: false },
-    lights: { type: Boolean, default: false },
+    trim: { type: String, default: 'none' },
     greeting: { type: String, default: '' },
-    flakes: { type: Number, default: 36 },
+    flakes: { type: Number, default: 28 },
 });
 
 /** Цасан ширхэг бүрийн хэмжээ, хурд, байрлалыг нэг л удаа тогтооно. */
@@ -23,30 +23,47 @@ const snowflakes = computed(() => Array.from({ length: props.flakes }, (_, i) =>
         key: i,
         style: {
             left: `${(seed * 100).toFixed(2)}%`,
-            fontSize: `${(0.5 + other * 0.85).toFixed(2)}rem`,
-            animationDuration: `${(9 + seed * 11).toFixed(1)}s`,
-            animationDelay: `-${(other * 18).toFixed(1)}s`,
+            fontSize: `${(0.5 + other * 0.8).toFixed(2)}rem`,
+            animationDuration: `${(10 + seed * 12).toFixed(1)}s`,
+            animationDelay: `-${(other * 20).toFixed(1)}s`,
             '--ui-season-drift': `${(other * 8 - 4).toFixed(1)}rem`,
         },
     };
 }));
 
-const bulbs = computed(() => Array.from({ length: 24 }, (_, i) => ({
-    key: i,
-    style: { animationDelay: `-${(i * 0.21).toFixed(2)}s` },
-})));
+/** Ирмэгийн чимэглэлийн нэгж тоо — төрөл бүрт өөр. */
+const COUNTS = { lights: 24, garland: 14, branches: 10, stars: 18 };
+
+const pieces = computed(() => {
+    const count = COUNTS[props.trim] || 0;
+
+    return Array.from({ length: count }, (_, i) => ({
+        key: i,
+        style: {
+            animationDelay: `-${(i * 0.23).toFixed(2)}s`,
+            // Гацуурын бөмбөлгүүд өөр өөр урттай утсанд өлгөөтэй.
+            '--ui-season-drop': `${(0.6 + ((i * 37) % 11) / 11 * 1.1).toFixed(2)}rem`,
+        },
+    }));
+});
 </script>
 
 <template>
     <div class="ui-season" aria-hidden="true">
-        <div v-if="lights" class="ui-season__lights">
-            <span v-for="bulb in bulbs" :key="bulb.key" class="ui-season__bulb" :style="bulb.style" />
+        <!-- Дээд ирмэгийн чимэглэл — нэг л төрөл харагдана. -->
+        <div v-if="pieces.length" class="ui-season__trim" :class="`ui-season__trim--${trim}`">
+            <span
+                v-for="piece in pieces"
+                :key="piece.key"
+                class="ui-season__piece"
+                :style="piece.style"
+            />
         </div>
 
         <span
             v-for="flake in snowflakes"
             v-show="snow"
-            :key="flake.key"
+            :key="`f${flake.key}`"
             class="ui-season__flake"
             :style="flake.style"
         />
