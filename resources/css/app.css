@@ -1506,13 +1506,14 @@
 .ui-season__flake::before {
     content: '❄';
     display: block;
-    filter: drop-shadow(0 1px 1px rgb(15 23 42 / 0.25));
+    filter: drop-shadow(0 1px 1px rgb(15 23 42 / 0.18));
 }
 
+/* Агуулгыг халхлахгүйн тулд бүдэг — тод байвал уншихад саад болно. */
 @keyframes ui-season-fall {
     0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
-    10% { opacity: 0.9; }
-    90% { opacity: 0.9; }
+    12% { opacity: 0.42; }
+    88% { opacity: 0.42; }
     100% { transform: translate3d(var(--ui-season-drift, 2rem), 110vh, 0) rotate(360deg); opacity: 0; }
 }
 
