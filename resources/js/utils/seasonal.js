@@ -62,6 +62,16 @@ export function useSeasonal(fallback) {
     const greeting = pick('greeting', (v, b) => (
         v === undefined ? String(b.greeting || '') : (v ? String(b.greeting || '') : '')
     ));
+    /**
+     * Дуу.
+     *
+     * Байгууллага бичлэг тохируулаагүй бол хэн ч сонсохгүй. Тохируулсан
+     * бол өөрөө эхэлнэ — хэрэглэгч өөртөө унтрааж болно.
+     */
+    const music = pick('music', (v, b) => (
+        v === false ? '' : String(b.music || '')
+    ));
+
     const trim = pick('trim', (v, b) => {
         const value = v === undefined ? b.trim : v;
 
@@ -92,6 +102,7 @@ export function useSeasonal(fallback) {
         trim,
         hat,
         greeting,
+        music,
         own,
         reset,
         customized,
@@ -101,6 +112,10 @@ export function useSeasonal(fallback) {
         greetingPref: computed({
             get: () => greeting.value !== '',
             set: (value) => { own.greeting = Boolean(value); },
+        }),
+        musicPref: computed({
+            get: () => music.value !== '',
+            set: (value) => { own.music = Boolean(value); },
         }),
     };
 }
