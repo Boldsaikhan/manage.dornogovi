@@ -262,7 +262,8 @@ class AwardImporter
                 $key = $this->fold((string) $award->register_no);
 
                 if ($key !== '') {
-                    $register[$key] = $award;
+                    // Нэг хүн олон жилийн бүртгэлтэй байж болно — бүгдийг нь хадгална.
+                    $register[$key][] = $award;
                 }
 
                 foreach ($this->nameKeys((string) $award->surname, (string) $award->given_name) as $key) {
@@ -314,7 +315,7 @@ class AwardImporter
             $key = $this->fold($parsed['register'] ?? $raw);
 
             if ($key !== '' && isset($index['register'][$key])) {
-                return $index['register'][$key];
+                return $this->pickOne($index['register'][$key], $entry);
             }
         }
 
@@ -328,9 +329,42 @@ class AwardImporter
         $keys = $this->nameKeys($surname, $given);
         $matches = $keys === [] ? [] : ($index['name'][$keys[0]] ?? []);
 
-        // Овог нэр хоёулаа ижил хүн олон байвал аль нь болох нь
-        // тодорхойгүй — буруу хүнд бичихээс сэргийлж хөндөхгүй.
-        return count($matches) === 1 ? $matches[0] : null;
+        return $this->pickOne($matches, $entry);
+    }
+
+    /**
+     * Нэг хүний олон бүртгэлээс алийг нь гэдгийг оноор нь ялгана.
+     *
+     * Нэг хүн өөр өөр жилд, өөр шагналаар бүртгэгдсэн байдаг бөгөөд
+     * тэдгээрийн уламжилсан огноо нь ч өөр. Оныг нь мэдэхгүй бол аль
+     * нь болох нь тодорхойгүй тул буруу мөрөнд бичихээс сэргийлж
+     * хөндөхгүй орхино.
+     *
+     * @param  list<Award>  $candidates
+     * @param  array<string, mixed>  $entry
+     */
+    private function pickOne(array $candidates, array $entry): ?Award
+    {
+        if (count($candidates) === 1) {
+            return $candidates[0];
+        }
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        $year = (int) ($entry['year'] ?? 0);
+
+        if ($year <= 0) {
+            return null;
+        }
+
+        $sameYear = array_values(array_filter(
+            $candidates,
+            static fn (Award $award) => (int) $award->year === $year,
+        ));
+
+        return count($sameYear) === 1 ? $sameYear[0] : null;
     }
 
     /**

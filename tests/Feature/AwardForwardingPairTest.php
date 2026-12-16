@@ -103,6 +103,52 @@ class AwardForwardingPairTest extends TestCase
         $this->assertSame('МУЕТГ', $award->supporting_org);
     }
 
+    /** Нэг хүний олон жилийн бүртгэлээс оноор нь зөвийг нь олно. */
+    public function test_it_picks_the_record_of_the_matching_year(): void
+    {
+        foreach ([2019, 2021] as $year) {
+            Award::create([
+                'category' => 'state_high',
+                'year' => $year,
+                'surname' => 'Дэлгэр',
+                'given_name' => 'Нэртэй',
+                'register_no' => 'АА00000001',
+            ]);
+        }
+
+        app(AwardImporter::class)->fill([[
+            'year' => 2021,
+            'register_no' => 'АА00000001',
+            'supporting_org' => 'Дээд байгууллага',
+            'forwarded_on' => '2021-03-11',
+        ]], ['category' => 'state_high']);
+
+        $this->assertNull(Award::where('year', 2019)->first()->forwarded_on);
+        $this->assertSame('2021-03-11', Award::where('year', 2021)->first()->forwarded_on->toDateString());
+    }
+
+    /** Он нь мэдэгдэхгүй бол олон бүртгэлийн алийг нь ч хөндөхгүй. */
+    public function test_it_leaves_every_record_alone_when_the_year_is_unknown(): void
+    {
+        foreach ([2019, 2021] as $year) {
+            Award::create([
+                'category' => 'state_high',
+                'year' => $year,
+                'surname' => 'Дэлгэр',
+                'given_name' => 'Нэртэй',
+                'register_no' => 'АА00000001',
+            ]);
+        }
+
+        app(AwardImporter::class)->fill([[
+            'register_no' => 'АА00000001',
+            'supporting_org' => 'Дээд байгууллага',
+            'forwarded_on' => '2021-03-11',
+        ]], ['category' => 'state_high']);
+
+        $this->assertSame(0, Award::whereNotNull('forwarded_on')->count());
+    }
+
     /** Зөрүү нь бусад талбарыг нөхөхөд саад болохгүй. */
     public function test_a_clash_does_not_block_the_other_fields(): void
     {
