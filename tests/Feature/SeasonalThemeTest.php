@@ -207,9 +207,16 @@ class SeasonalThemeTest extends TestCase
         $css = file_get_contents(resource_path('css/app.css'));
 
         $this->assertMatchesRegularExpression(
-            '/\.ui-season__greeting \{[^}]*top: 0;[^}]*left: 50%;/s',
+            '/\.ui-season__greeting \{[^}]*left: 50%;/s',
             $css,
-            'Самбар дээд ирмэгээс голлож дүүжлэгдэх ёстой.'
+            'Самбар голлож дүүжлэгдэх ёстой.'
+        );
+
+        // Толгой самбарын өндрөөс доош — хайлтын талбартай давхцахгүй.
+        $this->assertMatchesRegularExpression(
+            '/\.ui-season__greeting \{[^}]*top: 4\.5rem;/s',
+            $css,
+            'Самбар толгой самбарын доороос унжих ёстой.'
         );
 
         $this->assertMatchesRegularExpression(
