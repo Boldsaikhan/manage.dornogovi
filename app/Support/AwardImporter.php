@@ -20,6 +20,11 @@ class AwardImporter
         'order_ref', 'award_note', 'notes',
     ];
 
+    /** Уламжилсан талбарууд — хоорондоо салшгүй хос. */
+    private const FORWARDING = [
+        'supporting_org', 'forwarded_on', 'forwarded_letter_no',
+    ];
+
     public function __construct(private readonly ModuleRowImporter $rows) {}
 
     /**
@@ -183,7 +188,24 @@ class AwardImporter
 
             $changed = false;
 
+            /*
+             * Уламжилсан огноо нь байгууллагатайгаа хос.
+             *
+             * Нэг хүнийг дээд байгууллагад ч, Ерөнхийлөгчийн Тамгын
+             * газарт ч өөр өөр огноогоор уламжилсан байдаг. Бүртгэлд
+             * аль нэг байгууллага нь бичигдсэн бол өөр байгууллагын
+             * огноог тавих нь буруу хос үүсгэнэ — тэр тохиолдолд
+             * уламжилсан талбаруудыг хөндөхгүй.
+             */
+            $recordedOrg = $this->fold((string) $award->supporting_org);
+            $entryOrg = $this->fold((string) ($entry['supporting_org'] ?? ''));
+            $orgClash = $recordedOrg !== '' && $entryOrg !== '' && $recordedOrg !== $entryOrg;
+
             foreach (self::FILLABLE as $field) {
+                if ($orgClash && in_array($field, self::FORWARDING, true)) {
+                    continue;
+                }
+
                 $value = trim((string) ($entry[$field] ?? ''));
 
                 // Байгаа утгыг дарж бичихгүй — зөвхөн хоосныг нөхнө.
