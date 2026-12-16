@@ -201,8 +201,23 @@ class AwardImporter
             $entryOrg = $this->orgKey((string) ($entry['supporting_org'] ?? ''));
             $orgClash = $recordedOrg !== '' && $entryOrg !== '' && $recordedOrg !== $entryOrg;
 
+            /*
+             * Нэг хүнийг олон жил дараалан өргөн мэдүүлсэн байдаг.
+             *
+             * Уламжилсан албан бичиг нь тухайн удаагийн мэдүүлэгтэйгээ
+             * нэг онд, эсвэл оны зааг давсан бол дараа оных нь эхэнд
+             * бичигддэг. Үүнээс хол зөрсөн огноо нь өөр удаагийнх тул
+             * энэ мөрөнд хамаарахгүй.
+             */
+            $entryYear = (int) ($entry['year'] ?? 0);
+            $awardYear = (int) $award->year;
+            $yearClash = $entryYear > 0 && $awardYear > 0 && abs($entryYear - $awardYear) > 1;
+
+            // Хоёрын аль нэг нь таарахгүй бол уламжилсан хэсгийг хөндөхгүй.
+            $skipForwarding = $orgClash || $yearClash;
+
             foreach (self::FILLABLE as $field) {
-                if ($orgClash && in_array($field, self::FORWARDING, true)) {
+                if ($skipForwarding && in_array($field, self::FORWARDING, true)) {
                     continue;
                 }
 

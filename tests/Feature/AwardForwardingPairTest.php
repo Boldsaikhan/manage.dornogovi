@@ -149,6 +149,36 @@ class AwardForwardingPairTest extends TestCase
         $this->assertSame(0, Award::whereNotNull('forwarded_on')->count());
     }
 
+    /** Оны зааг давсан огноог хүлээж авна. */
+    public function test_it_accepts_a_date_from_the_turn_of_the_year(): void
+    {
+        $this->makeAward();
+
+        $award = $this->fill([
+            'year' => 2021,
+            'register_no' => 'АА00000001',
+            'supporting_org' => 'Дээд байгууллага',
+            'forwarded_on' => '2022-01-14',
+        ]);
+
+        $this->assertSame('2022-01-14', $award->forwarded_on->toDateString());
+    }
+
+    /** Хол зөрсөн огноо нь өөр удаагийн мэдүүлэгтэй холбоотой. */
+    public function test_it_refuses_a_date_from_a_distant_year(): void
+    {
+        $this->makeAward();
+
+        $award = $this->fill([
+            'year' => 2017,
+            'register_no' => 'АА00000001',
+            'supporting_org' => 'Дээд байгууллага',
+            'forwarded_on' => '2017-04-14',
+        ]);
+
+        $this->assertNull($award->forwarded_on);
+    }
+
     /** Зөрүү нь бусад талбарыг нөхөхөд саад болохгүй. */
     public function test_a_clash_does_not_block_the_other_fields(): void
     {
