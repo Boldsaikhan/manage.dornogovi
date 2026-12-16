@@ -393,6 +393,7 @@ const effectiveList = computed(() => {
             key: m.key,
             label: m.label,
             parent: m.parent,
+            disabled: m.disabled,
             level: levelText(permissions[m.key]),
         }));
 });
@@ -942,6 +943,13 @@ const saveUser = () => {
                             >
                                 <span class="truncate">
                                     <span v-if="item.parent" class="mr-1 text-slate-300">└</span>{{ item.label }}
+                                    <span
+                                        v-if="item.disabled"
+                                        class="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                                        title="Системийн тохиргооноос хаасан — эрх өгсөн ч цэсэнд гарахгүй."
+                                    >
+                                        хаалттай
+                                    </span>
                                 </span>
                                 <span class="shrink-0 font-medium text-brand-navy-700">{{ item.level }}</span>
                             </li>
@@ -1123,6 +1131,13 @@ const saveUser = () => {
                                         <span v-if="m.parent" class="mr-1 text-slate-300">└</span>{{ m.label }}
                                         <span v-if="m.parent" class="ml-1 text-[10px] text-slate-400">
                                             (тусад нь нээнэ)
+                                        </span>
+                                        <span
+                                            v-if="m.disabled"
+                                            class="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                                            title="Системийн тохиргооноос хаасан — эрх өгсөн ч цэсэнд гарахгүй."
+                                        >
+                                            хаалттай
                                         </span>
                                     </td>
                                     <td>
