@@ -172,6 +172,28 @@ class SeasonalThemeTest extends TestCase
         $this->assertStringContainsString('aria-hidden="true"', $component);
     }
 
+    public function test_the_greeting_hangs_from_the_top_centre(): void
+    {
+        $component = file_get_contents(resource_path('js/Components/SeasonalDecor.vue'));
+
+        $this->assertStringContainsString('ui-season__cords', $component, 'Дүүжлэх утас дутуу.');
+        $this->assertStringContainsString('ui-season__board', $component, 'Самбар дутуу.');
+
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertMatchesRegularExpression(
+            '/\.ui-season__greeting \{[^}]*top: 0;[^}]*left: 50%;/s',
+            $css,
+            'Самбар дээд ирмэгээс голлож дүүжлэгдэх ёстой.'
+        );
+
+        $this->assertMatchesRegularExpression(
+            '/\.ui-season__greeting \{[^}]*transform-origin: top center;/s',
+            $css,
+            'Найгалт нь дүүжлэгдсэн цэгээсээ эргэнэ.'
+        );
+    }
+
     public function test_the_logo_wears_a_hat_only_while_the_theme_is_on(): void
     {
         $layout = file_get_contents(resource_path('js/Layouts/AuthenticatedLayout.vue'));

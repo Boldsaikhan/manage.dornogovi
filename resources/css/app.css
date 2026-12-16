@@ -1624,22 +1624,96 @@
     50% { opacity: 1; transform: scale(1.15); }
 }
 
-/* Мэндчилгээний тууз — булангийн жижиг тэмдэглэгээ. */
-.ui-season__greeting {
-    @apply pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-full
-        border border-brand-orange-300 bg-white/90 px-3 py-1.5 text-xs font-semibold
-        text-brand-navy-800 shadow-soft backdrop-blur-sm
-        dark:border-brand-orange-700 dark:bg-slate-900/90 dark:text-brand-navy-200;
-    animation: ui-season-greeting-in 0.6s ease-out both;
+/* ── Мэндчилгээний самбар ──
+ *
+ * Дэлгэцийн дээд ирмэгээс хоёр утсаар дүүжлэгдэж, толгой самбарын
+ * дээгүүр голлон эргэлдэнэ.
+ */
+@property --ui-season-tilt {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
 }
+
+.ui-season__greeting {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    translate: -50% 0;
+    display: grid;
+    justify-items: center;
+    transform-origin: top center;
+    rotate: var(--ui-season-tilt);
+    animation:
+        ui-season-board-in 0.9s cubic-bezier(0.22, 1.4, 0.36, 1) both,
+        ui-season-board-swing 6s ease-in-out 0.9s infinite;
+}
+
+/* Хоёр унжсан утас. */
+.ui-season__cords {
+    display: flex;
+    gap: 7rem;
+    height: 1.4rem;
+}
+
+.ui-season__cords::before,
+.ui-season__cords::after {
+    content: '';
+    width: 2px;
+    border-radius: theme('borderRadius.full');
+    @apply bg-gradient-to-b from-slate-400/70 to-brand-orange-600/80 dark:from-slate-500/70;
+}
+
+/* Утас бэхлэгдсэн цэгүүд. */
+.ui-season__board {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: theme('spacing.2');
+    border-radius: theme('borderRadius.2xl');
+    padding: theme('spacing.2') theme('spacing.5');
+    text-wrap: balance;
+    @apply border border-brand-orange-300/80 bg-gradient-to-b from-white to-brand-orange-50
+        text-sm font-bold tracking-tight text-brand-navy-800 shadow-panel backdrop-blur-sm
+        dark:border-brand-orange-700/70 dark:from-slate-800 dark:to-slate-900 dark:text-brand-orange-100;
+}
+
+/* Самбарын дээд ирмэгийн хоёр цагираг. */
+.ui-season__board::before,
+.ui-season__board::after {
+    content: '';
+    position: absolute;
+    top: -0.3rem;
+    width: theme('spacing.2');
+    height: theme('spacing.2');
+    border-radius: theme('borderRadius.full');
+    @apply border-2 border-brand-orange-600 bg-white dark:bg-slate-900;
+}
+
+.ui-season__board::before { left: calc(50% - 3.75rem); }
+.ui-season__board::after { right: calc(50% - 3.75rem); }
 
 .ui-season__greeting-mark {
     animation: ui-season-swing 2.8s ease-in-out infinite;
 }
 
-@keyframes ui-season-greeting-in {
-    from { opacity: 0; transform: translateY(0.75rem); }
-    to { opacity: 1; transform: none; }
+/* Жижиг дэлгэцэнд самбар багасна. */
+@media (max-width: theme('screens.sm')) {
+    .ui-season__cords { gap: 4.5rem; }
+    .ui-season__board { @apply px-3 text-xs; }
+    .ui-season__board::before { left: calc(50% - 2.5rem); }
+    .ui-season__board::after { right: calc(50% - 2.5rem); }
+}
+
+@keyframes ui-season-board-in {
+    from { opacity: 0; translate: -50% -3rem; }
+    to { opacity: 1; translate: -50% 0; }
+}
+
+/* Жинтэй зүйл найгах мэт — хоёр тийш жигд бус. */
+@keyframes ui-season-board-swing {
+    0%, 100% { --ui-season-tilt: -1.6deg; }
+    50% { --ui-season-tilt: 1.6deg; }
 }
 
 @keyframes ui-season-swing {
@@ -1653,6 +1727,12 @@
     .ui-season__greeting,
     .ui-season__greeting-mark {
         animation: none;
+    }
+
+    /* Хөдөлгөөнгүй үед ч самбар байрандаа гарна. */
+    .ui-season__greeting {
+        opacity: 1;
+        rotate: 0deg;
     }
 
     /* Хөдөлгөөнгүй үед цас нь дэлгэцэнд өлгөөтэй үлдэхгүй. */
