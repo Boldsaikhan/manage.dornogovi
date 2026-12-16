@@ -14,6 +14,7 @@ import HoverTip from '@/Components/HoverTip.vue';
 import SectionLoader from '@/Components/SectionLoader.vue';
 import SeasonalDecor from '@/Components/SeasonalDecor.vue';
 import SantaHat from '@/Components/SantaHat.vue';
+import SeasonTrimIcon from '@/Components/SeasonTrimIcon.vue';
 import SystemCredentialModal from '@/Components/SystemCredentialModal.vue';
 import { useTheme } from '@/utils/theme';
 import { useSeasonal, TRIMS } from '@/utils/seasonal';
@@ -761,7 +762,7 @@ const onLinkedSystemClick = (sys, event) => {
                     <AppInstallMenu />
 
                     <!-- Шинэ жилийн чимэглэл — хэрэглэгч бүр өөртөө тохируулна. -->
-                    <Dropdown v-if="season.active.value" align="right" width="60">
+                    <Dropdown v-if="season.active.value" align="right" width="72" content-classes="bg-white dark:bg-slate-800">
                         <template #trigger>
                             <button
                                 type="button"
@@ -774,50 +775,73 @@ const onLinkedSystemClick = (sys, event) => {
                         </template>
 
                         <template #content>
-                            <div class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                Шинэ жилийн чимэглэл
-                            </div>
+                            <div class="ui-season-menu">
+                                <p class="ui-season-menu__title">Шинэ жилийн чимэглэл</p>
 
-                            <div class="px-4 pb-2">
-                                <label class="ui-label" for="season-trim-pick">Ирмэгийн чимэглэл</label>
-                                <select
-                                    id="season-trim-pick"
-                                    v-model="season.trimPref.value"
-                                    class="ui-input mt-1 py-1.5 text-sm"
-                                >
-                                    <option v-for="item in seasonTrims" :key="item.value" :value="item.value">
-                                        {{ item.label }}
-                                    </option>
-                                </select>
-                            </div>
+                                <p class="ui-season-menu__label">Ирмэгийн чимэглэл</p>
+                                <div class="ui-season-menu__grid">
+                                    <button
+                                        v-for="item in seasonTrims"
+                                        :key="item.value"
+                                        type="button"
+                                        class="ui-season-tile"
+                                        :class="season.trim.value === item.value ? 'ui-season-tile--on' : ''"
+                                        :title="item.label"
+                                        :aria-label="item.label"
+                                        :aria-pressed="season.trim.value === item.value"
+                                        @click="season.trimPref.value = item.value"
+                                    >
+                                        <SeasonTrimIcon :name="item.value" />
+                                    </button>
+                                </div>
+                                <p class="ui-season-menu__hint">{{ seasonTrimLabel }}</p>
 
-                            <label class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60">
-                                <input v-model="season.snowPref.value" type="checkbox" class="rounded border-slate-300">
-                                <span>Цас орох</span>
-                            </label>
+                                <div class="ui-season-menu__rows">
+                                    <button
+                                        type="button"
+                                        class="ui-season-row"
+                                        :class="season.snow.value ? 'ui-season-row--on' : ''"
+                                        :aria-pressed="season.snow.value"
+                                        @click="season.snowPref.value = ! season.snow.value"
+                                    >
+                                        <span class="ui-season-row__icon">❄</span>
+                                        <span class="ui-season-row__text">Цас</span>
+                                        <span class="ui-season-switch" />
+                                    </button>
 
-                            <label class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60">
-                                <input v-model="season.hatPref.value" type="checkbox" class="rounded border-slate-300">
-                                <span>Логонд санта малгай</span>
-                            </label>
+                                    <button
+                                        type="button"
+                                        class="ui-season-row"
+                                        :class="season.hat.value ? 'ui-season-row--on' : ''"
+                                        :aria-pressed="season.hat.value"
+                                        @click="season.hatPref.value = ! season.hat.value"
+                                    >
+                                        <span class="ui-season-row__icon">🎅</span>
+                                        <span class="ui-season-row__text">Логоны малгай</span>
+                                        <span class="ui-season-switch" />
+                                    </button>
 
-                            <label class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60">
-                                <input v-model="season.greetingPref.value" type="checkbox" class="rounded border-slate-300">
-                                <span>Мэндчилгээ харуулах</span>
-                            </label>
+                                    <button
+                                        type="button"
+                                        class="ui-season-row"
+                                        :class="season.greeting.value ? 'ui-season-row--on' : ''"
+                                        :aria-pressed="season.greeting.value !== ''"
+                                        @click="season.greetingPref.value = season.greeting.value === ''"
+                                    >
+                                        <span class="ui-season-row__icon">🎄</span>
+                                        <span class="ui-season-row__text">Мэндчилгээ</span>
+                                        <span class="ui-season-switch" />
+                                    </button>
+                                </div>
 
-                            <div class="border-t border-slate-100 px-4 py-2 dark:border-slate-700">
                                 <button
                                     type="button"
-                                    class="text-xs font-semibold text-brand-navy-600 hover:text-brand-navy-800 disabled:text-slate-400 dark:text-brand-navy-300"
+                                    class="ui-season-menu__reset"
                                     :disabled="! season.customized.value"
                                     @click="season.reset()"
                                 >
-                                    Байгууллагын тохиргоо руу буцаах
+                                    Ерөнхий тохиргоо руу буцаах
                                 </button>
-                                <p class="mt-1 text-[11px] text-slate-400">
-                                    Одоо: {{ seasonTrimLabel }}. Энэ сонголт зөвхөн таны хөтөч дээр хадгалагдана.
-                                </p>
                             </div>
                         </template>
                     </Dropdown>
