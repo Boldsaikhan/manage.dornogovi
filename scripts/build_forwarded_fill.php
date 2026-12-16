@@ -86,6 +86,8 @@ $layoutOf = static function (array $rows) use ($t, $orgOf): ?array {
                 $map['given_name'] = $i;
             } elseif (preg_match('/Регистр/ui', $h)) {
                 $map['register_no'] = $i;
+            } elseif (preg_match('/Тодорхойлсон\s+он/ui', $h)) {
+                $map['year'] = $i;
             } elseif (preg_match('/уламжилсан|хүргүүлсэн/ui', $h) && ($org = $orgOf($h)) !== null) {
                 $orgs[$i] = $org;
             }
@@ -102,7 +104,7 @@ $layoutOf = static function (array $rows) use ($t, $orgOf): ?array {
 };
 
 /** Нэг хүснэгтээс бүртгэл цуглуулна. */
-$collect = static function (array $rows, string $where) use ($t, $layoutOf, $numberOf, &$entries, &$stat): void {
+$collect = static function (array $rows, string $where, ?int $sheetYear) use ($t, $layoutOf, $numberOf, &$entries, &$stat): void {
     $layout = $layoutOf($rows);
 
     if ($layout === null) {
@@ -165,7 +167,25 @@ $collect = static function (array $rows, string $where) use ($t, $layoutOf, $num
             continue;
         }
 
+        /*
+         * Нэг хүн олон жилийн бүртгэлтэй байдаг тул оныг нь заавал
+         * дагуулна — эс бөгөөс аль мөрийнх нь огноо болох нь мэдэгдэхгүй.
+         *
+         * Он нь хуудасны нэр эсвэл «Тодорхойлсон он» баганаас мэдэгдэнэ.
+         * Хоёулаа байхгүй бол уламжилсан албан бичгийн оныг авна —
+         * тэр нь эх бичигт байгаа огноо, зохиосон утга биш.
+         */
+        $year = $sheetYear;
+
+        if ($year === null && isset($map['year'])) {
+            $written = (int) preg_replace('/\D/', '', $cell($map['year']));
+            $year = $written >= 1990 && $written <= 2100 ? $written : null;
+        }
+
+        $year ??= (int) substr($picked['date'], 0, 4);
+
         $entries[] = array_filter([
+            'year' => $year,
             'register_no' => $register ?: null,
             'surname' => $surname ?: null,
             'given_name' => $given ?: null,
@@ -200,16 +220,22 @@ foreach (scandir($dir) ?: [] as $file) {
         preg_match_all('/<sheet\b[^>]*\bname="([^"]*)"/u', (string) $zip->getFromName('xl/workbook.xml'), $sheets);
         $zip->close();
 
+        $fileYear = preg_match('/(?:19|20)\d{2}/u', $file, $fm) === 1 ? (int) $fm[0] : null;
+
         foreach ($sheets[1] as $sheet) {
-            $collect(app(XlsxTableReader::class)->rows($path, $sheet), '['.$sheet.']');
+            $sheetYear = preg_match('/^(?:19|20)\d{2}$/u', trim($sheet)) === 1 ? (int) trim($sheet) : $fileYear;
+
+            $collect(app(XlsxTableReader::class)->rows($path, $sheet), '['.$sheet.']', $sheetYear);
         }
 
         continue;
     }
 
     if ($ext === 'docx' || $ext === 'docm') {
+        // Word бүртгэлд хэд хэдэн оны хүснэгт нийлсэн байдаг тул
+        // файлын нэрнээс он таахгүй — мөр бүрийнхээ огноогоор нь авна.
         foreach (app(DocxTableReader::class)->sections($path) as $i => $section) {
-            $collect($section['rows'], '[хүснэгт '.$i.']');
+            $collect($section['rows'], '[хүснэгт '.$i.']', null);
         }
     }
 }
