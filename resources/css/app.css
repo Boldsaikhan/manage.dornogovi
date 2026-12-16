@@ -1770,3 +1770,109 @@
         animation: none;
     }
 }
+
+/* ── Шинэ жилийн чимэглэлийн цэс ──
+ *
+ * Тохиргоо бүрийг зурагаар илэрхийлнэ — нарийн цэсэнд бичвэр
+ * мөр бүрт тасрахгүй.
+ */
+.ui-season-menu {
+    @apply space-y-2 p-3;
+}
+
+.ui-season-menu__title {
+    @apply text-xs font-bold uppercase tracking-wide text-brand-navy-700 dark:text-brand-navy-300;
+}
+
+.ui-season-menu__label {
+    @apply pt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400;
+}
+
+.ui-season-menu__grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: theme('spacing.1');
+}
+
+.ui-season-tile {
+    @apply flex items-center justify-center rounded-lg border border-slate-200 bg-white py-2
+        text-slate-500 transition hover:border-brand-navy-300 hover:text-brand-navy-700
+        dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-brand-navy-200;
+}
+
+.ui-season-tile--on {
+    @apply border-brand-navy-500 bg-brand-navy-50 text-brand-navy-700 shadow-sm
+        dark:border-brand-navy-400 dark:bg-slate-700 dark:text-brand-navy-100;
+}
+
+.ui-season-menu__hint {
+    @apply truncate text-[11px] text-slate-400;
+}
+
+.ui-season-menu__rows {
+    @apply space-y-1 border-t border-slate-100 pt-2 dark:border-slate-700;
+}
+
+/* Нэг мөрөнд: зураг — нэр — унтраалга. */
+.ui-season-row {
+    @apply flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm
+        text-slate-600 transition hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/60;
+}
+
+.ui-season-row__icon {
+    @apply w-5 shrink-0 text-center text-base leading-none;
+}
+
+.ui-season-row__text {
+    @apply min-w-0 flex-1 truncate;
+}
+
+.ui-season-row--on {
+    @apply font-semibold text-brand-navy-800 dark:text-brand-navy-100;
+}
+
+/* Унтраалга — товчны төлөвөөс өнгөө авна. */
+.ui-season-switch {
+    position: relative;
+    width: 2rem;
+    height: theme('spacing.4');
+    flex-shrink: 0;
+    border-radius: theme('borderRadius.full');
+    transition: background-color 0.18s ease;
+    @apply bg-slate-300 dark:bg-slate-600;
+}
+
+.ui-season-row--on .ui-season-switch {
+    @apply bg-brand-navy-600;
+}
+
+.ui-season-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: theme('borderRadius.full');
+    transition: translate 0.18s ease;
+    @apply bg-white shadow-sm;
+}
+
+.ui-season-row--on .ui-season-switch::after {
+    translate: 1rem 0;
+}
+
+.ui-season-menu__reset {
+    @apply w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold
+        text-brand-navy-600 transition hover:bg-brand-navy-50 disabled:border-slate-100
+        disabled:text-slate-300 disabled:hover:bg-transparent
+        dark:border-slate-700 dark:text-brand-navy-300 dark:hover:bg-slate-700/60
+        dark:disabled:border-slate-800 dark:disabled:text-slate-600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-season-switch,
+    .ui-season-switch::after {
+        transition: none;
+    }
+}

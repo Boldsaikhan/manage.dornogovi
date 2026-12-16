@@ -158,6 +158,31 @@ class SeasonalThemeTest extends TestCase
         $this->assertStringContainsString('season.reset()', $layout);
     }
 
+    public function test_every_trim_has_an_icon(): void
+    {
+        $icon = file_get_contents(resource_path('js/Components/SeasonTrimIcon.vue'));
+
+        foreach (['none', 'lights', 'garland', 'branches'] as $trim) {
+            $this->assertStringContainsString("name === '{$trim}'", $icon, "«{$trim}» зураг дутуу.");
+        }
+
+        // «stars» нь v-else салбар — бусад нь таарахгүй бол энэ гарна.
+        $this->assertStringContainsString('v-else', $icon);
+    }
+
+    public function test_the_menu_choices_are_shown_as_icons(): void
+    {
+        $layout = file_get_contents(resource_path('js/Layouts/AuthenticatedLayout.vue'));
+
+        $this->assertStringContainsString('<SeasonTrimIcon :name="item.value" />', $layout);
+        $this->assertStringContainsString('ui-season-tile', $layout);
+        $this->assertStringContainsString('ui-season-switch', $layout);
+
+        // Нэр нь зөвхөн тайлбар — товч өөрөө зурагтай.
+        $this->assertStringContainsString(':aria-label="item.label"', $layout);
+        $this->assertStringContainsString(':aria-pressed="season.trim.value === item.value"', $layout);
+    }
+
     public function test_the_decoration_never_blocks_the_page(): void
     {
         $css = file_get_contents(resource_path('css/app.css'));
