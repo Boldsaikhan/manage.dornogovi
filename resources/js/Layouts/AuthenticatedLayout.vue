@@ -60,13 +60,49 @@ const onVisitEnd = () => {
     sectionLoading.value = false;
 };
 
+/*
+ * Шинэчлэлт гарахад хөтөчид нээлттэй үлдсэн хуудас хуучин багцтай
+ * хэвээр байдаг. Тэр хуудаснаас хийсэн хүсэлтэд сервер 409 буцаадаг
+ * тул хайлт хийхэд, хуудас солиход юу ч болохгүй мэт харагдана.
+ *
+ * Ийм үед хуудсыг шинэ багцаар нь өөрөө дахин ачаална. Хаяг хэвээрээ
+ * үлддэг тул сонгосон хайлт, он алдагдахгүй. Сервер байнга зөрүү
+ * заавал гацахгүйн тулд нэг минутад нэг л удаа оролдоно.
+ */
+const RELOAD_MARK = 'awards:version-reload';
+
+const onVersionMismatch = (event) => {
+    onVisitEnd();
+
+    let last = 0;
+
+    try {
+        last = Number(window.sessionStorage?.getItem(RELOAD_MARK) ?? 0);
+    } catch {
+        last = 0;
+    }
+
+    if (Date.now() - last < 60000) {
+        return;
+    }
+
+    try {
+        window.sessionStorage?.setItem(RELOAD_MARK, String(Date.now()));
+    } catch {
+        // Хувийн цонхонд бичиж чадахгүй — дахин ачаалахад саад болохгүй.
+    }
+
+    event.preventDefault();
+    window.location.reload();
+};
+
 let unsubscribe = [];
 
 onMounted(() => {
     unsubscribe = [
         router.on('start', onVisitStart),
         router.on('finish', onVisitEnd),
-        router.on('invalid', onVisitEnd),
+        router.on('invalid', onVersionMismatch),
         router.on('exception', onVisitEnd),
     ];
 });

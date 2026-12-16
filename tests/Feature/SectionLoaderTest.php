@@ -37,9 +37,13 @@ class SectionLoaderTest extends TestCase
     {
         $layout = $this->layout();
 
-        foreach (['finish', 'invalid', 'exception'] as $event) {
+        foreach (['finish', 'exception'] as $event) {
             $this->assertStringContainsString("router.on('{$event}', onVisitEnd)", $layout);
         }
+
+        // Хувилбар зөрөхөд хуудсыг дахин ачаалахын өмнө давхаргыг арилгана.
+        $this->assertStringContainsString("router.on('invalid', onVersionMismatch)", $layout);
+        $this->assertMatchesRegularExpression('/onVersionMismatch = \(event\) => \{\s*onVisitEnd\(\);/', $layout);
     }
 
     public function test_the_loader_shows_the_logo_and_dims_the_background(): void
