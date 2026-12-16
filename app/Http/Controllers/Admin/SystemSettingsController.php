@@ -226,7 +226,15 @@ class SystemSettingsController extends Controller
             'trim' => ['required', Rule::in(array_keys(SeasonalTheme::trims()))],
             'hat' => ['boolean'],
             'greeting' => ['nullable', 'string', 'max:80'],
+            'music' => ['nullable', 'string', 'max:200'],
         ]);
+
+        // Таниагүй холбоос дуугаа чимээгүй болгохоос илүү шалтгааныг нь хэлнэ.
+        if (filled($data['music'] ?? null) && SeasonalTheme::videoId($data['music']) === '') {
+            return back()->withErrors([
+                'music' => 'YouTube-ийн холбоос танигдсангүй. Бичлэгийн хаягийг бүтнээр нь хуулж тавина уу.',
+            ]);
+        }
 
         SeasonalTheme::save($data);
 

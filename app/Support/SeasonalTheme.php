@@ -43,8 +43,43 @@ class SeasonalTheme
         ];
     }
 
+    /** Анхны дуу — админ цонхноос солино. */
+    public const DEFAULT_MUSIC = 'clf-hOmQQ5U';
+
     /**
-     * @return array{mode: string, snow: bool, trim: string, hat: bool, greeting: string}
+     * YouTube-ийн холбоосоос бичлэгийн дугаарыг салгана.
+     *
+     * Админ бүтэн холбоос (жагсаалт, цагийн тэмдэгтэй ч байж болно)
+     * эсвэл зүгээр дугаарыг нь хуулж тавьж болно.
+     */
+    public static function videoId(string $value): string
+    {
+        $value = trim($value);
+
+        if ($value === '') {
+            return '';
+        }
+
+        // youtu.be/XXXX, /embed/XXXX, /shorts/XXXX
+        if (preg_match('~(?:youtu\\.be/|/embed/|/shorts/|/live/)([A-Za-z0-9_-]{11})~', $value, $m)) {
+            return $m[1];
+        }
+
+        // ?v=XXXX
+        if (preg_match('~[?&]v=([A-Za-z0-9_-]{11})~', $value, $m)) {
+            return $m[1];
+        }
+
+        // Зөвхөн дугаар.
+        if (preg_match('~^[A-Za-z0-9_-]{11}$~', $value)) {
+            return $value;
+        }
+
+        return '';
+    }
+
+    /**
+     * @return array{mode: string, snow: bool, trim: string, hat: bool, greeting: string, music: string}
      */
     public static function all(): array
     {
@@ -71,11 +106,12 @@ class SeasonalTheme
             'trim' => array_key_exists($trim, self::trims()) ? $trim : 'lights',
             'hat' => (bool) ($saved['hat'] ?? true),
             'greeting' => (string) ($saved['greeting'] ?? 'Шинэ жилийн мэнд хүргэе!'),
+            'music' => self::videoId((string) ($saved['music'] ?? self::DEFAULT_MUSIC)),
         ];
     }
 
     /**
-     * @param  array{mode?: string, snow?: bool, trim?: string, hat?: bool, greeting?: string}  $values
+     * @param  array{mode?: string, snow?: bool, trim?: string, hat?: bool, greeting?: string, music?: string}  $values
      */
     public static function save(array $values): void
     {
@@ -90,6 +126,7 @@ class SeasonalTheme
                 'trim' => array_key_exists($trim, self::trims()) ? $trim : 'lights',
                 'hat' => (bool) ($values['hat'] ?? false),
                 'greeting' => trim((string) ($values['greeting'] ?? '')),
+                'music' => self::videoId((string) ($values['music'] ?? '')),
             ], JSON_UNESCAPED_UNICODE)]
         );
     }
@@ -118,7 +155,7 @@ class SeasonalTheme
      * Эдгээр нь байгууллагын ерөнхий тохиргоо. Хэрэглэгч бүр өөрийн
      * хөтөч дээрээ үүнийг дарж өөрчилж болно.
      *
-     * @return array{active: bool, snow: bool, trim: string, hat: bool, greeting: string}
+     * @return array{active: bool, snow: bool, trim: string, hat: bool, greeting: string, music: string}
      */
     public static function state(?Carbon $now = null): array
     {
@@ -133,6 +170,7 @@ class SeasonalTheme
             'trim' => $active ? $saved['trim'] : 'none',
             'hat' => $active && $saved['hat'],
             'greeting' => $active ? $saved['greeting'] : '',
+            'music' => $active ? $saved['music'] : '',
         ];
     }
 }

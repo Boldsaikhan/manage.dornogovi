@@ -55,6 +55,7 @@ const seasonalForm = useForm({
     trim: props.seasonalTheme.trim ?? 'lights',
     hat: Boolean(props.seasonalTheme.hat),
     greeting: props.seasonalTheme.greeting ?? '',
+    music: props.seasonalTheme.music ?? '',
 });
 
 /** Ирмэгийн чимэглэлийн сонголтууд — серверээс ирнэ. */
@@ -1378,6 +1379,28 @@ const saveAi = () => {
                         Зүүн доод буланд жижиг туузаар гарна. Хоосон бол гарахгүй.
                     </p>
                     <InputError :message="seasonalForm.errors.greeting" class="mt-1" />
+                </div>
+
+                <div>
+                    <label class="ui-label" for="season-music">Шинэ жилийн дуу</label>
+                    <input
+                        id="season-music"
+                        v-model="seasonalForm.music"
+                        type="text"
+                        class="ui-input"
+                        maxlength="200"
+                        placeholder="https://www.youtube.com/watch?v=..."
+                    >
+                    <p class="mt-1 text-xs text-slate-500">
+                        YouTube-ийн холбоосыг бүтнээр нь хуулж тавина. Хоосон бол дуу
+                        гарахгүй. Систем нээхэд өөрөө эхэлнэ — хэрэглэгч бүр ❄ цэснээс
+                        өөртөө унтрааж болно.
+                    </p>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Хөтөч анх удаа дууг автоматаар тавихыг зөвшөөрдөггүй тул
+                        хуудсанд нэг удаа товшсоны дараа эхэлж магадгүй.
+                    </p>
+                    <InputError :message="seasonalForm.errors.music" class="mt-1" />
                 </div>
 
                 <button type="submit" class="ui-btn-primary" :disabled="seasonalForm.processing">

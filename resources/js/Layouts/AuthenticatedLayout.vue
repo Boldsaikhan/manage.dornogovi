@@ -13,6 +13,7 @@ import AppLockGate from '@/Components/AppLockGate.vue';
 import HoverTip from '@/Components/HoverTip.vue';
 import SectionLoader from '@/Components/SectionLoader.vue';
 import SeasonalDecor from '@/Components/SeasonalDecor.vue';
+import SeasonalMusic from '@/Components/SeasonalMusic.vue';
 import SantaHat from '@/Components/SantaHat.vue';
 import SeasonTrimIcon from '@/Components/SeasonTrimIcon.vue';
 import QuickJump from '@/Components/QuickJump.vue';
@@ -870,6 +871,19 @@ const onLinkedSystemClick = (sys, event) => {
                                         <span class="ui-season-row__text">Мэндчилгээ</span>
                                         <span class="ui-season-switch" />
                                     </button>
+
+                                    <button
+                                        v-if="season.own.music !== undefined || page.props.seasonal?.music"
+                                        type="button"
+                                        class="ui-season-row"
+                                        :class="season.music.value ? 'ui-season-row--on' : ''"
+                                        :aria-pressed="season.music.value !== ''"
+                                        @click="season.musicPref.value = season.music.value === ''"
+                                    >
+                                        <span class="ui-season-row__icon">🎵</span>
+                                        <span class="ui-season-row__text">Дуу</span>
+                                        <span class="ui-season-switch" />
+                                    </button>
                                 </div>
 
                                 <button
@@ -1013,6 +1027,9 @@ const onLinkedSystemClick = (sys, event) => {
             :trim="season.trim.value"
             :greeting="season.greeting.value"
         />
+
+        <!-- Шинэ жилийн дуу — хуудас солиход тасрахгүй. -->
+        <SeasonalMusic v-if="season.active.value" :video="season.music.value" />
 
         <!-- Тайлбарыг хулганы дээд талд гаргана. -->
         <HoverTip />

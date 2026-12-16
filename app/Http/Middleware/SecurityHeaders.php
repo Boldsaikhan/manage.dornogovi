@@ -101,7 +101,8 @@ class SecurityHeaders
             "connect-src 'self'",
             "media-src 'self' data: blob:",
             "worker-src 'self' blob:",
-            "frame-src 'self'",
+            // Шинэ жилийн дуу — YouTube-ийн нуусан тоглуулагч.
+            "frame-src 'self' https://www.youtube-nocookie.com",
             "manifest-src 'self'",
             "base-uri 'self'",
             "object-src 'none'",
