@@ -18,6 +18,7 @@ import SeasonTrimIcon from '@/Components/SeasonTrimIcon.vue';
 import QuickJump from '@/Components/QuickJump.vue';
 import SystemCredentialModal from '@/Components/SystemCredentialModal.vue';
 import { useTheme } from '@/utils/theme';
+import { useAccent } from '@/utils/accent';
 import { useSeasonal, TRIMS } from '@/utils/seasonal';
 
 defineProps({
@@ -129,7 +130,21 @@ const AI_PANEL_KEY = 'ai_panel_open';
 const aiOpen = ref(false);
 const navTip = ref({ show: false, text: '', x: 0, y: 0 });
 
-const { mode: themeMode, cycle: cycleTheme } = useTheme();
+const { mode: themeMode } = useTheme();
+
+/**
+ * Өнгөний багц.
+ *
+ * Хэрэглэгч бүр өөрийн хөтөч дээрээ сонгоно — сервер талд хадгалахгүй
+ * тул бусдад нөлөөлөхгүй.
+ */
+const { accent, choose: chooseAccent, accents } = useAccent();
+
+const THEME_MODES = [
+    { id: 'light', label: 'Цайвар', icon: 'sun' },
+    { id: 'dark', label: 'Бараан', icon: 'moon' },
+    { id: 'system', label: 'Систем', icon: 'monitor' },
+];
 
 /**
  * Шинэ жилийн төрх.
@@ -158,6 +173,10 @@ const onJumpShortcut = (event) => {
 const themeLabel = computed(() => (
     themeMode.value === 'light' ? 'Цайвар' : themeMode.value === 'dark' ? 'Бараан' : 'Систем'
 ));
+
+const accentLabel = computed(
+    () => accents.find((item) => item.id === accent.value)?.label ?? 'Хөх',
+);
 
 onMounted(() => {
     window.addEventListener('keydown', onJumpShortcut);
@@ -865,23 +884,71 @@ const onLinkedSystemClick = (sys, event) => {
                         </template>
                     </Dropdown>
 
-                    <button
-                        type="button"
-                        class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-brand-navy-200 hover:bg-brand-navy-50 hover:text-brand-navy-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:border-brand-navy-700 dark:hover:bg-slate-700 dark:hover:text-brand-navy-200"
-                        :title="`Загвар: ${themeLabel} (солих)`"
-                        :aria-label="`Загвар: ${themeLabel} (солих)`"
-                        @click="cycleTheme"
-                    >
-                        <svg v-if="themeMode === 'light'" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path :d="iconPaths.sun" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        <svg v-else-if="themeMode === 'dark'" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path :d="iconPaths.moon" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        <svg v-else class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path :d="iconPaths.monitor" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </button>
+                    <!-- Загвар ба өнгө — хэрэглэгч бүр өөртөө тохируулна. -->
+                    <Dropdown align="right" width="64" content-classes="bg-white dark:bg-slate-800">
+                        <template #trigger>
+                            <button
+                                type="button"
+                                class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-brand-navy-200 hover:bg-brand-navy-50 hover:text-brand-navy-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:border-brand-navy-700 dark:hover:bg-slate-700 dark:hover:text-brand-navy-200"
+                                :title="`Загвар: ${themeLabel}, өнгө: ${accentLabel}`"
+                                :aria-label="`Загвар: ${themeLabel}, өнгө: ${accentLabel}`"
+                            >
+                                <svg v-if="themeMode === 'light'" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path :d="iconPaths.sun" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <svg v-else-if="themeMode === 'dark'" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path :d="iconPaths.moon" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <svg v-else class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path :d="iconPaths.monitor" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </button>
+                        </template>
+
+                        <template #content>
+                            <div class="ui-season-menu">
+                                <p class="ui-season-menu__title">Харагдах байдал</p>
+
+                                <p class="ui-season-menu__label">Загвар</p>
+                                <div class="ui-season-menu__grid ui-season-menu__grid--three">
+                                    <button
+                                        v-for="item in THEME_MODES"
+                                        :key="item.id"
+                                        type="button"
+                                        class="ui-season-tile"
+                                        :class="themeMode === item.id ? 'ui-season-tile--on' : ''"
+                                        :title="item.label"
+                                        :aria-label="item.label"
+                                        :aria-pressed="themeMode === item.id"
+                                        @click="themeMode = item.id"
+                                    >
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                                            <path :d="iconPaths[item.icon]" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <p class="ui-season-menu__hint">{{ themeLabel }}</p>
+
+                                <p class="ui-season-menu__label">Өнгө</p>
+                                <div class="ui-season-menu__grid ui-season-menu__grid--three">
+                                    <button
+                                        v-for="item in accents"
+                                        :key="item.id"
+                                        type="button"
+                                        class="ui-season-tile ui-accent-tile"
+                                        :class="accent === item.id ? 'ui-season-tile--on' : ''"
+                                        :title="item.label"
+                                        :aria-label="item.label"
+                                        :aria-pressed="accent === item.id"
+                                        @click="chooseAccent(item.id)"
+                                    >
+                                        <span class="ui-accent-dot" :style="{ '--dot-primary': item.primary, '--dot-accent': item.accent }" />
+                                    </button>
+                                </div>
+                                <p class="ui-season-menu__hint">{{ accentLabel }}</p>
+                            </div>
+                        </template>
+                    </Dropdown>
 
                     <Dropdown align="right" width="48">
                         <template #trigger>

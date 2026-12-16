@@ -17,6 +17,11 @@
                     var dark = saved === 'dark'
                         || (saved === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
                     document.documentElement.classList.toggle('dark', dark);
+
+                    // Өнгөний багц — анхны будалтаас өмнө тавихгүй бол анивчина.
+                    var accents = ['navy', 'emerald', 'violet', 'rose', 'cyan', 'slate'];
+                    var accent = localStorage.getItem('manage-accent');
+                    document.documentElement.dataset.accent = accents.indexOf(accent) === -1 ? 'navy' : accent;
                 } catch (e) {}
             })();
         </script>
