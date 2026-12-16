@@ -123,6 +123,9 @@ return [
             'route' => 'archives.index',
             'group' => 'documents',
             'icon' => 'archive',
+            // Хамааралтай = өөрийн оруулсан архивын баримт.
+            'own_scope' => 'created_by',
+            'own_levels' => ['view_own', 'edit_own', 'manage_own'],
         ],
         [
             'key' => 'doc_standards',
