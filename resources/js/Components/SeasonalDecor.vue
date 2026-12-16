@@ -69,9 +69,13 @@ const pieces = computed(() => {
             :style="flake.style"
         />
 
+        <!-- Дээд ирмэгээс хоёр утсаар дүүжлэгдсэн мэндчилгээний самбар. -->
         <div v-if="greeting" class="ui-season__greeting">
-            <span class="ui-season__greeting-mark">🎄</span>
-            <span>{{ greeting }}</span>
+            <span class="ui-season__cords" />
+            <span class="ui-season__board">
+                <span class="ui-season__greeting-mark">🎄</span>
+                <span>{{ greeting }}</span>
+            </span>
         </div>
     </div>
 </template>
