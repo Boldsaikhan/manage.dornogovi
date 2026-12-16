@@ -197,8 +197,8 @@ class AwardImporter
              * огноог тавих нь буруу хос үүсгэнэ — тэр тохиолдолд
              * уламжилсан талбаруудыг хөндөхгүй.
              */
-            $recordedOrg = $this->fold((string) $award->supporting_org);
-            $entryOrg = $this->fold((string) ($entry['supporting_org'] ?? ''));
+            $recordedOrg = $this->orgKey((string) $award->supporting_org);
+            $entryOrg = $this->orgKey((string) ($entry['supporting_org'] ?? ''));
             $orgClash = $recordedOrg !== '' && $entryOrg !== '' && $recordedOrg !== $entryOrg;
 
             foreach (self::FILLABLE as $field) {
@@ -279,6 +279,32 @@ class AwardImporter
      * @param  array<string, mixed>  $entry
      * @param  array{register: array<string, Award>, name: array<string, list<Award>>}  $index
      */
+    /**
+     * Байгууллагын нэрийг жишиж болохуйц түлхүүр болгоно.
+     *
+     * Нэг л байгууллагыг бүртгэл болгон өөрөөр бичсэн байдаг:
+     * «МУЕТГ», «Ерөнхийлөгчийн Тамгын газар», «Монгол Улсын
+     * Ерөнхийлөгчийн Тамгын газар» гурав нь нэг.
+     */
+    private function orgKey(string $value): string
+    {
+        $text = trim($value);
+
+        if ($text === '') {
+            return '';
+        }
+
+        if (preg_match('/МУЕТГ|Ерөнхийлөгч/ui', $text) === 1) {
+            return 'etg';
+        }
+
+        if (preg_match('/ИТХ|Иргэдийн\s+Төлөөлөгчдийн/ui', $text) === 1) {
+            return 'itkh';
+        }
+
+        return $this->fold($text);
+    }
+
     private function findExisting(array $entry, array $index): ?Award
     {
         $raw = trim((string) ($entry['register_no'] ?? ''));

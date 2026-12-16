@@ -84,6 +84,25 @@ class AwardForwardingPairTest extends TestCase
         $this->assertSame('Дээд байгууллага', $award->supporting_org);
     }
 
+    /** «МУЕТГ» ба «Ерөнхийлөгчийн Тамгын газар» нь нэг байгууллага. */
+    public function test_it_recognises_the_same_organisation_written_differently(): void
+    {
+        $this->makeAward(['supporting_org' => 'МУЕТГ']);
+
+        $award = $this->fill([
+            'register_no' => 'АА00000001',
+            'supporting_org' => 'Ерөнхийлөгчийн Тамгын газар',
+            'forwarded_on' => '2024-05-09',
+            'forwarded_letter_no' => '01/653',
+        ]);
+
+        $this->assertSame('2024-05-09', $award->forwarded_on->toDateString());
+        $this->assertSame('01/653', $award->forwarded_letter_no);
+
+        // Бичигдсэн нэрийг нь дарж бичихгүй.
+        $this->assertSame('МУЕТГ', $award->supporting_org);
+    }
+
     /** Зөрүү нь бусад талбарыг нөхөхөд саад болохгүй. */
     public function test_a_clash_does_not_block_the_other_fields(): void
     {
