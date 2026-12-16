@@ -12,6 +12,7 @@ import AiPanel from '@/Components/AiPanel.vue';
 import AppLockGate from '@/Components/AppLockGate.vue';
 import HoverTip from '@/Components/HoverTip.vue';
 import SectionLoader from '@/Components/SectionLoader.vue';
+import SeasonalDecor from '@/Components/SeasonalDecor.vue';
 import SystemCredentialModal from '@/Components/SystemCredentialModal.vue';
 import { useTheme } from '@/utils/theme';
 
@@ -124,6 +125,9 @@ const aiOpen = ref(false);
 const navTip = ref({ show: false, text: '', x: 0, y: 0 });
 
 const { mode: themeMode, cycle: cycleTheme } = useTheme();
+
+/** Шинэ жилийн төрх — админ тохиргооноос ирнэ. */
+const seasonal = computed(() => page.props.seasonal || {});
 const themeLabel = computed(() => (
     themeMode.value === 'light' ? 'Цайвар' : themeMode.value === 'dark' ? 'Бараан' : 'Систем'
 ));
@@ -813,6 +817,14 @@ const onLinkedSystemClick = (sys, event) => {
             :show="credentialOpen"
             :system="credentialSystem"
             @close="credentialOpen = false"
+        />
+
+        <!-- Шинэ жилийн чимэглэл — ажлын хэсэгт саад болохгүй. -->
+        <SeasonalDecor
+            v-if="seasonal.active"
+            :snow="!!seasonal.snow"
+            :lights="!!seasonal.lights"
+            :greeting="seasonal.greeting || ''"
         />
 
         <!-- Тайлбарыг хулганы дээд талд гаргана. -->

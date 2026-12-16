@@ -18,6 +18,7 @@ use App\Support\Vault;
 use App\Support\ModuleOrder;
 use App\Support\ModuleVisibility;
 use App\Support\MongolianCase;
+use App\Support\SeasonalTheme;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,6 +70,11 @@ class SystemSettingsController extends Controller
             'desktop' => [
                 ...DesktopRelease::all(),
                 ...DesktopAppController::status(),
+            ],
+            // Шинэ жилийн төрх — асаалт, эффектүүд.
+            'seasonalTheme' => [
+                ...SeasonalTheme::all(),
+                'in_season' => SeasonalTheme::inSeason(),
             ],
             'menus' => ModuleVisibility::forAdmin(),
             'menuGroups' => ModuleVisibility::groupsForAdmin(),
@@ -208,6 +214,23 @@ class SystemSettingsController extends Controller
     }
 
     /** Ширээний програмын хувилбар, хүчээр шинэчлэх тохиргоо. */
+    /**
+     * Шинэ жилийн төрхийг асаах, унтраах.
+     */
+    public function updateSeasonal(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(SeasonalTheme::modes())],
+            'snow' => ['boolean'],
+            'lights' => ['boolean'],
+            'greeting' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        SeasonalTheme::save($data);
+
+        return back()->with('success', 'Шинэ жилийн төрхийн тохиргоог хадгаллаа.');
+    }
+
     public function updateDesktop(Request $request): RedirectResponse
     {
         $data = $request->validate([

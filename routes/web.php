@@ -308,6 +308,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/genitive/test', [SystemSettingsController::class, 'testGenitive'])->name('genitive.test');
         Route::patch('/menu-settings', [SystemSettingsController::class, 'updateMenus'])->name('menu-settings.update');
         Route::patch('/desktop-settings', [SystemSettingsController::class, 'updateDesktop'])->name('desktop-settings.update');
+        Route::patch('/seasonal-theme', [SystemSettingsController::class, 'updateSeasonal'])->name('seasonal-theme.update');
 
         // Албан хаагч бүрийн нэвтрэх мэдээллийн сан.
         Route::post('/vault/users/{user}/open', [SystemSettingsController::class, 'openUserVault'])->name('vault.users.open');
