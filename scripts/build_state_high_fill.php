@@ -26,15 +26,8 @@ if (! is_file($source)) {
 }
 
 /** Текстээс огноог салгана: 2018.02.12 / 2021-01-14 */
-$dateOf = static function (string $text): ?string {
-    if (preg_match('/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/u', $text, $m) !== 1) {
-        return null;
-    }
-
-    [$y, $mo, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
-
-    return checkdate($mo, $d, $y) ? sprintf('%04d-%02d-%02d', $y, $mo, $d) : null;
-};
+$dateOf = static fn (string $text, ?int $sheetYear = null): ?string
+    => App\Support\LooseDate::parse($text, $sheetYear);
 
 /** «14-р зарлиг» → 14,  «1/52» → 1/52,  «17-р а/б» → 17 */
 $numberOf = static function (string $text): ?string {
@@ -181,7 +174,7 @@ foreach ($sheets[1] as $sheet) {
                 continue;
             }
 
-            $date = $dateOf($value);
+            $date = $dateOf($value, (int) $name);
 
             // Эхний дүүрсэн нүдийг нөөцөд авна, огноотойг нь илүүд үзнэ.
             if ($picked === null || ($date !== null && $picked['date'] === null)) {
