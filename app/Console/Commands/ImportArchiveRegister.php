@@ -125,7 +125,7 @@ class ImportArchiveRegister extends Command
         $keys = [];
 
         Archive::query()
-            ->select(['scope', 'index_code', 'title', 'period'])
+            ->select(['scope', 'index_code', 'title', 'period', 'row_no', 'page_count'])
             ->orderBy('id')
             ->chunk(1000, function ($rows) use (&$keys): void {
                 foreach ($rows as $row) {
@@ -134,6 +134,8 @@ class ImportArchiveRegister extends Command
                         'index_code' => $row->index_code,
                         'title' => $row->title,
                         'period' => $row->period,
+                        'row_no' => $row->row_no,
+                        'page_count' => $row->page_count,
                     ])] = true;
                 }
             });
@@ -144,6 +146,9 @@ class ImportArchiveRegister extends Command
     /**
      * Нэг мөр хоёр удаа орохоос сэргийлэх түлхүүр.
      *
+     * Гарчиг, он цагийн хязгаар нь ижил боловч өөр хадгаламжийн нэгж байж
+     * болно — тэднийг д/д болон хуудасны тоогоор нь ялгана.
+     *
      * @param  array<string, mixed>  $entry
      */
     private function keyOf(array $entry): string
@@ -153,6 +158,8 @@ class ImportArchiveRegister extends Command
             trim((string) ($entry['index_code'] ?? '')),
             trim((string) ($entry['title'] ?? '')),
             trim((string) ($entry['period'] ?? '')),
+            trim((string) ($entry['row_no'] ?? '')),
+            trim((string) ($entry['page_count'] ?? '')),
         ]);
     }
 

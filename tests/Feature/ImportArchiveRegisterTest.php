@@ -48,6 +48,22 @@ class ImportArchiveRegisterTest extends TestCase
         unlink($path);
     }
 
+    public function test_two_units_with_the_same_title_both_arrive(): void
+    {
+        // Жинхэнэ бүртгэлд гарчиг, хугацаа нь ижил боловч д/д, хуудасны
+        // тоогоор ялгагдах хоёр өөр хадгаламжийн нэгж байдаг.
+        $path = $this->jsonFile([
+            ['scope' => 'bainga', 'title' => 'Сумдын төсөв', 'period' => '2021', 'row_no' => '417', 'page_count' => 248],
+            ['scope' => 'bainga', 'title' => 'Сумдын төсөв', 'period' => '2021', 'row_no' => '418', 'page_count' => 250],
+        ]);
+
+        $this->artisan('archives:import', ['--json' => $path, '--write' => true])->assertSuccessful();
+
+        $this->assertSame(2, Archive::count());
+        $this->assertSame([248, 250], Archive::orderBy('page_count')->pluck('page_count')->all());
+        unlink($path);
+    }
+
     public function test_a_long_title_is_kept_whole(): void
     {
         $long = str_repeat('Хадгаламжийн нэгжийн гарчиг. ', 20);
