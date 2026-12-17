@@ -51,22 +51,27 @@ class ImportArchiveRegister extends Command
         $skipped = 0;
         $byScope = [];
 
-        foreach (array_chunk($entries, 500) as $chunk) {
-            foreach ($chunk as $entry) {
-                if ($this->exists($entry)) {
-                    $skipped++;
+        // Байгаа мөрүүдийн түлхүүрийг нэг удаа уншина — мөр тутамд асуувал удаан.
+        $seen = $this->existingKeys();
 
-                    continue;
-                }
+        foreach ($entries as $entry) {
+            $key = $this->keyOf($entry);
 
-                if ($write) {
-                    Archive::create($this->attributes($entry));
-                }
+            if (isset($seen[$key])) {
+                $skipped++;
 
-                $added++;
-                $scope = $entry['scope'] ?? '?';
-                $byScope[$scope] = ($byScope[$scope] ?? 0) + 1;
+                continue;
             }
+
+            $seen[$key] = true;
+
+            if ($write) {
+                Archive::create($this->attributes($entry));
+            }
+
+            $added++;
+            $scope = $entry['scope'] ?? '?';
+            $byScope[$scope] = ($byScope[$scope] ?? 0) + 1;
         }
 
         foreach ($byScope as $scope => $count) {
@@ -111,18 +116,44 @@ class ImportArchiveRegister extends Command
     }
 
     /**
-     * Нэг мөр хоёр удаа орохоос сэргийлнэ.
+     * Байгаа бүртгэлийн түлхүүрүүд.
+     *
+     * @return array<string, true>
+     */
+    private function existingKeys(): array
+    {
+        $keys = [];
+
+        Archive::query()
+            ->select(['scope', 'index_code', 'title', 'period'])
+            ->orderBy('id')
+            ->chunk(1000, function ($rows) use (&$keys): void {
+                foreach ($rows as $row) {
+                    $keys[$this->keyOf([
+                        'scope' => $row->scope,
+                        'index_code' => $row->index_code,
+                        'title' => $row->title,
+                        'period' => $row->period,
+                    ])] = true;
+                }
+            });
+
+        return $keys;
+    }
+
+    /**
+     * Нэг мөр хоёр удаа орохоос сэргийлэх түлхүүр.
      *
      * @param  array<string, mixed>  $entry
      */
-    private function exists(array $entry): bool
+    private function keyOf(array $entry): string
     {
-        return Archive::query()
-            ->where('scope', $entry['scope'] ?? '')
-            ->where('title', $entry['title'] ?? '')
-            ->where('period', $entry['period'] ?? '')
-            ->where('index_code', $entry['index_code'] ?? '')
-            ->exists();
+        return implode('|', [
+            trim((string) ($entry['scope'] ?? '')),
+            trim((string) ($entry['index_code'] ?? '')),
+            trim((string) ($entry['title'] ?? '')),
+            trim((string) ($entry['period'] ?? '')),
+        ]);
     }
 
     /**
