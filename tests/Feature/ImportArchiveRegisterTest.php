@@ -75,6 +75,21 @@ class ImportArchiveRegisterTest extends TestCase
         unlink($path);
     }
 
+    public function test_allow_duplicates_inserts_every_row(): void
+    {
+        // Маягтад яг ижил хоёр мөр байвал хоёуланг нь оруулах хэрэгтэй үе бий.
+        $path = $this->jsonFile([
+            ['scope' => 'bainga', 'title' => 'Мэдээнүүд', 'period' => '2022'],
+            ['scope' => 'bainga', 'title' => 'Мэдээнүүд', 'period' => '2022'],
+        ]);
+
+        $this->artisan('archives:import', ['--json' => $path, '--write' => true, '--allow-duplicates' => true])
+            ->assertSuccessful();
+
+        $this->assertSame(2, Archive::count());
+        unlink($path);
+    }
+
     public function test_a_missing_file_fails_loudly(): void
     {
         $this->artisan('archives:import', ['--json' => '/baihgui/arhiv.json'])->assertFailed();
