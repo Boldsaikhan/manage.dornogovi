@@ -21,6 +21,7 @@ class ImportArchiveRegister extends Command
         {--source= : Word файлуудын хавтас}
         {--json= : Өмнө нь бэлдсэн JSON}
         {--dump= : Уншсанаа JSON болгож хадгална (өгөгдөлд хүрэхгүй)}
+        {--allow-duplicates : Давхардлын шалгалтгүйгээр бүх мөрийг оруулна}
         {--write : Үгүй бол зөвхөн тоог харуулна}';
 
     protected $description = 'Архивын байнгын, түр, ХХНЖ бүртгэлийг оруулна.';
@@ -52,12 +53,13 @@ class ImportArchiveRegister extends Command
         $byScope = [];
 
         // Байгаа мөрүүдийн түлхүүрийг нэг удаа уншина — мөр тутамд асуувал удаан.
-        $seen = $this->existingKeys();
+        $checkDuplicates = ! $this->option('allow-duplicates');
+        $seen = $checkDuplicates ? $this->existingKeys() : [];
 
         foreach ($entries as $entry) {
             $key = $this->keyOf($entry);
 
-            if (isset($seen[$key])) {
+            if ($checkDuplicates && isset($seen[$key])) {
                 $skipped++;
 
                 continue;
