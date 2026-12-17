@@ -70,6 +70,10 @@ class ArchiveRegisterReader
         $section = '';
 
         foreach (self::tables($path) as $rows) {
+            // Дуу-дүрсний маягтад д/д байдаггүй тул мөрийн байрлалаар нь
+            // дугаарлана — эс бөгөөс ижилхэн мөрүүд ялгарахгүй.
+            $position = 0;
+
             foreach ($rows as $cells) {
                 $filled = array_filter($cells, fn (string $c) => $c !== '');
 
@@ -96,6 +100,12 @@ class ArchiveRegisterReader
 
                 if ($entry === null) {
                     continue;
+                }
+
+                $position++;
+
+                if (($entry['row_no'] ?? '') === '') {
+                    $entry['row_no'] = (string) $position;
                 }
 
                 $entry['scope'] = $scope;

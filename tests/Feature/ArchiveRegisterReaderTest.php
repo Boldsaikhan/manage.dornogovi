@@ -118,6 +118,21 @@ class ArchiveRegisterReaderTest extends TestCase
         $this->assertSame(['Нэг', 'Хоёр'], $titles);
     }
 
+    public function test_rows_without_a_number_are_told_apart(): void
+    {
+        // Дуу-дүрсний маягтад д/д байдаггүй — бүх нүд нь ижил хоёр мөр
+        // хоёулаа үлдэх ёстой.
+        $path = $this->docx('БАЙНГА ав.docx', [
+            ['', 'ЗДТГ-ын мэдээнүүд', 'DTV', '2022.08.20', '1', '', '', '', '', '', '', ''],
+            ['', 'ЗДТГ-ын мэдээнүүд', 'DTV', '2022.08.20', '1', '', '', '', '', '', '', ''],
+        ]);
+
+        $entries = ArchiveRegisterReader::read($path, 'bainga');
+
+        $this->assertCount(2, $entries);
+        $this->assertSame(['1', '2'], array_column($entries, 'row_no'));
+    }
+
     public function test_the_folder_scan_picks_the_section_from_the_file_name(): void
     {
         $this->docx('БАЙНГА 2025.docx', [['1', 'Нэг', '2020', '10', '']]);
