@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Archive extends Model
 {
     protected $fillable = [
-        'title', 'category', 'year', 'file_path', 'description', 'created_by',
+        'scope', 'section', 'row_no', 'index_code',
+        'title', 'period', 'page_count', 'retention', 'retention_digital',
+        'responsible', 'note',
+        'category', 'year', 'file_path', 'description', 'created_by',
     ];
 
     public function creator(): BelongsTo
