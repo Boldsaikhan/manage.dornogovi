@@ -111,11 +111,6 @@ const openedTotal = computed(() => {
 <template>
     <AuthenticatedLayout title="Цаг бүртгэл">
         <div class="ui-page">
-            <p class="max-w-3xl text-sm text-slate-500">
-                Ээлжийн амралт, томилолт, чөлөөг албан хаагч тус бүрээр нэг мөрөнд харуулна.
-                Нэр дээр дарж дэлгэрэнгүйг нь үзнэ. Энд зөвхөн уншина — засварыг тухайн бүртгэлийн цэсээс хийнэ.
-            </p>
-
             <div v-if="allowed.length === 0" class="ui-card-pad text-sm text-slate-500">
                 Ээлжийн амралт, томилолт, чөлөөний аль нэгийг харах эрх байхгүй байна.
             </div>
