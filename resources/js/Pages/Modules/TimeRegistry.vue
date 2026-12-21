@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import Dropdown from '@/Components/Dropdown.vue';
 import Modal from '@/Components/Modal.vue';
 import TableScrollViewport from '@/Components/TableScrollViewport.vue';
 
@@ -78,6 +79,43 @@ const kindLabels = {
 };
 
 const dash = (value) => (value === null || value === '' ? '—' : value);
+
+/** Мөр сонгох — сонгосон бол зөвхөн тэднийх татагдана. */
+const selected = ref([]);
+
+const isSelected = (key) => selected.value.includes(key);
+
+const toggleRow = (key) => {
+    selected.value = isSelected(key)
+        ? selected.value.filter((item) => item !== key)
+        : [...selected.value, key];
+};
+
+const allSelected = computed(
+    () => visiblePeople.value.length > 0 && visiblePeople.value.every((row) => isSelected(row.key)),
+);
+
+const toggleAll = () => {
+    selected.value = allSelected.value ? [] : visiblePeople.value.map((row) => row.key);
+};
+
+/** Татах — зөвхөн харах эрхтэй төрлүүд сонголтод гарна. */
+const downloadKinds = computed(() => props.allowed.map((kind) => ({ kind, label: kindLabels[kind] })));
+
+const download = (kind) => {
+    const params = new URLSearchParams({
+        kind,
+        from: props.filters.from || '',
+        to: props.filters.to || '',
+        q: props.filters.q || '',
+    });
+
+    if (selected.value.length > 0) {
+        params.set('people', selected.value.join(','));
+    }
+
+    window.location.href = `${route('time-registry.export')}?${params.toString()}`;
+};
 
 /** Дэлгэрэнгүй цонх. */
 const opened = ref(null);
@@ -156,6 +194,30 @@ const openedTotal = computed(() => {
                             <span class="inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-semibold" :class="kindClass[kind]">{{ code }}</span>
                             {{ kindLabels[kind] }}
                         </span>
+
+                        <Dropdown align="right" width="56" class="ml-auto">
+                            <template #trigger>
+                                <button type="button" class="ui-icon-btn" title="Excel татах">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+                                    </svg>
+                                </button>
+                            </template>
+                            <template #content>
+                                <p class="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                                    {{ selected.length > 0 ? `Сонгосон ${selected.length} хүн` : 'Бүх албан хаагч' }}
+                                </p>
+                                <button
+                                    v-for="item in downloadKinds"
+                                    :key="item.kind"
+                                    type="button"
+                                    class="block w-full px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                                    @click="download(item.kind)"
+                                >
+                                    {{ item.label }}
+                                </button>
+                            </template>
+                        </Dropdown>
                     </div>
                 </div>
 
@@ -164,6 +226,15 @@ const openedTotal = computed(() => {
                         <table class="ui-register__table">
                             <thead>
                                 <tr>
+                                    <th rowspan="2" style="width: 2.25rem">
+                                        <input
+                                            type="checkbox"
+                                            class="h-3.5 w-3.5 rounded border-slate-300 text-brand-navy-600 focus:ring-brand-navy-500"
+                                            :checked="allSelected"
+                                            title="Бүгдийг сонгох"
+                                            @change="toggleAll"
+                                        />
+                                    </th>
                                     <th rowspan="2" style="width: 3rem">№</th>
                                     <th rowspan="2" style="width: 11rem">Овог, нэр</th>
                                     <th rowspan="2" style="width: 12rem">Албан тушаал</th>
@@ -193,6 +264,7 @@ const openedTotal = computed(() => {
                                 </tr>
                                 <tr class="ui-filters">
                                     <th />
+                                    <th />
                                     <th><input v-model="quick.person" type="search" placeholder="Хайх" /></th>
                                     <th><input v-model="quick.position" type="search" placeholder="Хайх" /></th>
                                     <th><input v-model="quick.org" type="search" placeholder="Хайх" /></th>
@@ -204,6 +276,14 @@ const openedTotal = computed(() => {
                             </thead>
                             <tbody>
                                 <tr v-for="(person, index) in visiblePeople" :key="person.key">
+                                    <td class="text-center">
+                                        <input
+                                            type="checkbox"
+                                            class="h-4 w-4 rounded border-slate-300 text-brand-navy-600 focus:ring-brand-navy-500"
+                                            :checked="isSelected(person.key)"
+                                            @change="toggleRow(person.key)"
+                                        />
+                                    </td>
                                     <td class="ui-register__cell--no">{{ index + 1 }}</td>
                                     <td class="px-1.5 py-1.5 text-center text-xs">
                                         <button
@@ -241,7 +321,7 @@ const openedTotal = computed(() => {
                                     <td class="px-1 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ person.totals.leave || '' }}</td>
                                 </tr>
                                 <tr v-if="visiblePeople.length === 0">
-                                    <td :colspan="calendar.length + 7" class="ui-register__empty">
+                                    <td :colspan="calendar.length + 8" class="ui-register__empty">
                                         Энэ хугацаанд бүртгэл алга.
                                     </td>
                                 </tr>
