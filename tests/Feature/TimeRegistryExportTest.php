@@ -60,6 +60,41 @@ class TimeRegistryExportTest extends TestCase
         return $text;
     }
 
+    /**
+     * Excel-ийн мөрүүдийг эгнээ бүрээр нь уншина (гарчгийн мөрийг алгасна).
+     *
+     * @return list<list<string>>
+     */
+    private function sheetRows(string $body): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'xlsx_').'.xlsx';
+        file_put_contents($path, $body);
+
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($path) === true, 'Excel файл нээгдсэнгүй.');
+        $shared = (string) $zip->getFromName('xl/sharedStrings.xml');
+        $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        @unlink($path);
+
+        preg_match_all('#<si><t[^>]*>(.*?)</t></si>#s', $shared, $m);
+        $strings = array_map(fn (string $t) => html_entity_decode($t, ENT_XML1 | ENT_QUOTES, 'UTF-8'), $m[1]);
+
+        preg_match_all('#<row r="\d+">(.*?)</row>#s', $sheet, $rowMatches);
+
+        $rows = [];
+
+        foreach ($rowMatches[1] as $rowXml) {
+            preg_match_all('#<v>(\d+)</v>#', $rowXml, $cells);
+            $rows[] = array_map(fn (string $i) => $strings[(int) $i] ?? '', $cells[1]);
+        }
+
+        // Эхний мөр нь нэг нүдтэй гарчиг — хүснэгт хоёр дахь мөрнөөс эхэлнэ.
+        array_shift($rows);
+
+        return $rows;
+    }
+
     public function test_it_downloads_one_kind_as_a_spreadsheet(): void
     {
         $this->seedAll();
@@ -98,16 +133,85 @@ class TimeRegistryExportTest extends TestCase
         $this->assertStringNotContainsString('Б.Болд', $text);
     }
 
-    public function test_the_leave_sheet_names_its_own_column(): void
+    public function test_the_leave_sheet_is_one_row_per_person_with_a_column_per_ground(): void
     {
-        $this->seedAll();
+        $owner = User::factory()->create();
+
+        // Нэг хүн нэг заалтаар хоёр удаа, өөр заалтаар нэг удаа.
+        foreach ([['5.4.4', '2026-06-01', 2], ['5.4.4', '2026-06-10', 1], ['5.4.5', '2026-06-20', 3]] as [$rule, $start, $days]) {
+            Leave::create([
+                'user_id' => $owner->id, 'person_name' => 'С.Сараа', 'type' => 'tsalintai',
+                'rule_code' => $rule, 'start_date' => $start, 'end_date' => $start, 'days' => $days,
+            ]);
+        }
 
         $text = $this->sheetText($this->actingAs($this->admin())
             ->get('/modules/time-registry/export?kind=leave&'.self::RANGE)
             ->getContent());
 
-        $this->assertStringContainsString('Төрөл', $text);
-        $this->assertStringContainsString('Цалинтай', $text);
+        // Толгойд журмын заалт бүр нэг багана.
+        $this->assertStringContainsString('5.4.4', $text);
+        $this->assertStringContainsString('5.4.5', $text);
+        $this->assertStringContainsString('Үндэслэл заагаагүй', $text);
+        $this->assertStringContainsString('Нийт удаа', $text);
+        $this->assertStringContainsString('Нийт хоног', $text);
+
+        // Огноо, үндэслэлийн чөлөөт бичвэр нэгтгэсэн хүснэгтэд гарахгүй.
+        $this->assertStringNotContainsString('2026-06-10', $text);
+    }
+
+    public function test_the_leave_sheet_counts_how_many_times_each_ground_was_used(): void
+    {
+        $owner = User::factory()->create();
+
+        foreach ([['5.4.4', 2], ['5.4.4', 1], ['5.4.5', 3]] as $index => [$rule, $days]) {
+            Leave::create([
+                'user_id' => $owner->id, 'person_name' => 'С.Сараа', 'type' => 'tsalintai',
+                'rule_code' => $rule,
+                'start_date' => '2026-06-0'.($index + 1), 'end_date' => '2026-06-0'.($index + 1),
+                'days' => $days,
+            ]);
+        }
+
+        $rows = $this->sheetRows($this->actingAs($this->admin())
+            ->get('/modules/time-registry/export?kind=leave&'.self::RANGE)
+            ->getContent());
+
+        $headings = $rows[0];
+        $person = $rows[1];
+
+        $at = fn (string $needle) => collect($headings)->search(
+            fn (string $cell) => str_contains($cell, $needle),
+        );
+
+        $this->assertSame('2', $person[$at('5.4.4')], '5.4.4-өөр хоёр удаа.');
+        $this->assertSame('1', $person[$at('5.4.5')], '5.4.5-аар нэг удаа.');
+        $this->assertSame('', $person[$at('Үндэслэл заагаагүй')]);
+        $this->assertSame('3', $person[$at('Нийт удаа')]);
+        $this->assertSame('6', $person[$at('Нийт хоног')]);
+
+        // Хамгийн доод мөр нь нийлбэр.
+        $total = $rows[count($rows) - 1];
+        $this->assertSame('Нийт', $total[3]);
+        $this->assertSame('3', $total[$at('Нийт удаа')]);
+    }
+
+    public function test_a_leave_without_a_ground_lands_in_its_own_column(): void
+    {
+        $owner = User::factory()->create();
+
+        Leave::create([
+            'user_id' => $owner->id, 'person_name' => 'С.Сараа', 'type' => 'tsalintai',
+            'start_date' => '2026-06-01', 'end_date' => '2026-06-01', 'days' => 1,
+        ]);
+
+        $rows = $this->sheetRows($this->actingAs($this->admin())
+            ->get('/modules/time-registry/export?kind=leave&'.self::RANGE)
+            ->getContent());
+
+        $column = collect($rows[0])->search('Үндэслэл заагаагүй');
+
+        $this->assertSame('1', $rows[1][$column]);
     }
 
     public function test_the_annual_leave_sheet_has_no_extra_column(): void
