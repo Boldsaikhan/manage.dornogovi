@@ -82,5 +82,7 @@ abstract class TestCase extends BaseTestCase
         ModuleOrder::forget();
         \App\Models\PhoneDirectoryEntry::flushNameCache();
         \App\Support\PersonName::forgetPatterns();
+        // Чөлөөний лимит нь статик санамжтай — өмнөх тестийн журам үлдэхгүй.
+        \App\Support\LeaveLimits::forget();
     }
 }
