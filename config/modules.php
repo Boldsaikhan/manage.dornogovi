@@ -135,6 +135,16 @@ return [
             'icon' => 'book',
         ],
         [
+            'key' => 'time_registry',
+            'label' => 'Цаг бүртгэл',
+            'route' => 'time-registry.index',
+            'group' => 'hr',
+            'icon' => 'clock',
+            // Зөвхөн хардаг хуудас — ээлжийн амралт, томилолт, чөлөөг нэгтгэнэ.
+            'own_levels' => ['view_own'],
+            'own_scope' => 'person_name',
+        ],
+        [
             'key' => 'leaves',
             'label' => 'Чөлөөний бүртгэл',
             'route' => 'leaves.index',

@@ -34,6 +34,7 @@ use App\Http\Controllers\RegulationCategoryController;
 use App\Http\Controllers\SystemViewController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\ForeignTripPrintController;
+use App\Http\Controllers\TimeRegistryController;
 use App\Http\Controllers\TravelAssignmentSheetController;
 use App\Http\Controllers\UndoController;
 use App\Http\Controllers\VaultController;
@@ -159,6 +160,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/modules/awards/types/{awardType}', [AwardTypeController::class, 'destroy'])->name('awards.types.destroy');
     Route::patch('/modules/awards/{award}', [AwardController::class, 'update'])->name('awards.update');
     Route::delete('/modules/awards/{award}', [AwardController::class, 'destroy'])->name('awards.destroy');
+
+    // Цаг бүртгэл — ээлжийн амралт, томилолт, чөлөөг нэг хүснэгтэд уншина.
+    Route::get('/modules/time-registry', [TimeRegistryController::class, 'index'])->name('time-registry.index');
 
     Route::get('/modules/assignments', [ModuleResourceController::class, 'index'])->name('assignments.index');
     Route::get('/modules/assignments/{assignment}/sheet', [TravelAssignmentSheetController::class, 'show'])->name('assignments.sheet');
