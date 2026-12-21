@@ -204,6 +204,49 @@ class TimeRegistryTest extends TestCase
         );
     }
 
+    public function test_the_unit_column_holds_the_department_not_the_position(): void
+    {
+        $department = \App\Models\Department::create(['name' => 'Санхүү, төрийн сангийн хэлтэс']);
+        $owner = User::factory()->create(['position' => 'Нягтлан бодогч', 'department_id' => $department->id]);
+
+        // Чөлөөний бүртгэлд албан тушаал байдаггүй — нэгжээ гараар бичдэг.
+        Leave::create([
+            'user_id' => $owner->id,
+            'person_name' => 'С.Сараа',
+            'unit_name' => 'Төрийн захиргааны удирдлагын хэлтэс',
+            'org_name' => 'Аймгийн Засаг даргын Тамгын газар',
+            'type' => 'tsalintai',
+            'start_date' => '2026-06-01', 'end_date' => '2026-06-01', 'days' => 1,
+        ]);
+
+        $person = $this->props($this->admin())['people'][0];
+
+        $this->assertSame('Төрийн захиргааны удирдлагын хэлтэс', $person['unit']);
+        // Албан тушаал нь хэрэглэгчийн картаас нөхөгдөнө.
+        $this->assertSame('Нягтлан бодогч', $person['position']);
+        $this->assertArrayNotHasKey('org_name', $person);
+    }
+
+    public function test_the_unit_falls_back_to_the_department_of_the_record(): void
+    {
+        $department = \App\Models\Department::create(['name' => 'Хууль, эрх зүйн хэлтэс']);
+        $owner = User::factory()->create();
+
+        TravelAssignment::create([
+            'user_id' => $owner->id,
+            'department_id' => $department->id,
+            'person_name' => 'Д.Дорж',
+            'position' => 'Жолооч',
+            'destination' => 'Сайншандад',
+            'start_date' => '2026-06-01', 'end_date' => '2026-06-01',
+        ]);
+
+        $person = $this->props($this->admin())['people'][0];
+
+        $this->assertSame('Хууль, эрх зүйн хэлтэс', $person['unit']);
+        $this->assertSame('Жолооч', $person['position']);
+    }
+
     public function test_a_register_the_user_cannot_view_stays_hidden(): void
     {
         $this->seedAll();

@@ -55,14 +55,14 @@ const clear = () => {
 const hasFilters = computed(() => form.q !== '' || props.filters.kind !== 'all');
 
 /** Хүснэгтэн доторх хурдан шүүлт — сервер рүү явахгүй. */
-const quick = reactive({ person: '', position: '', org: '' });
+const quick = reactive({ unit: '', position: '', person: '' });
 
 const matches = (value, term) => term === ''
     || String(value ?? '').toLowerCase().includes(term.toLowerCase());
 
-const visiblePeople = computed(() => props.people.filter((row) => matches(row.person_name, quick.person)
+const visiblePeople = computed(() => props.people.filter((row) => matches(row.unit, quick.unit)
     && matches(row.position, quick.position)
-    && matches(row.org_name, quick.org)));
+    && matches(row.person_name, quick.person)));
 
 /** Төрөл бүрийн өнгө — хуанлийн нүд болон тэмдэглэгээнд. */
 const kindClass = {
@@ -251,22 +251,22 @@ const openedTotal = computed(() => {
                                             @change="toggleAll"
                                         />
                                     </th>
-                                    <th rowspan="2" style="width: 3rem">№</th>
-                                    <th rowspan="2" style="width: 11rem">Овог, нэр</th>
-                                    <th rowspan="2" style="width: 12rem">Албан тушаал</th>
-                                    <th rowspan="2" style="width: 10rem">Байгууллага</th>
+                                    <th rowspan="2" style="width: 2.75rem">№</th>
+                                    <th rowspan="2" style="width: 9.5rem">Хэлтэс</th>
+                                    <th rowspan="2" style="width: 10.5rem">Албан тушаал</th>
+                                    <th rowspan="2" style="width: 9rem">Нэр</th>
                                     <th
                                         v-for="day in calendar"
                                         :key="day.date"
                                         class="!px-0"
-                                        style="width: 1.9rem"
+                                        style="width: 1.65rem"
                                         :class="day.weekend ? 'text-rose-500' : ''"
                                     >
                                         {{ day.label }}
                                     </th>
-                                    <th rowspan="2" style="width: 4.5rem">Амралт</th>
-                                    <th rowspan="2" style="width: 4.5rem">Томилолт</th>
-                                    <th rowspan="2" style="width: 4.5rem">Чөлөө</th>
+                                    <th rowspan="2" style="width: 3.5rem">Амралт</th>
+                                    <th rowspan="2" style="width: 3.5rem">Томилолт</th>
+                                    <th rowspan="2" style="width: 3.5rem">Чөлөө</th>
                                 </tr>
                                 <tr>
                                     <th
@@ -281,9 +281,9 @@ const openedTotal = computed(() => {
                                 <tr class="ui-filters">
                                     <th />
                                     <th />
-                                    <th><input v-model="quick.person" type="search" placeholder="Хайх" /></th>
+                                    <th><input v-model="quick.unit" type="search" placeholder="Хайх" /></th>
                                     <th><input v-model="quick.position" type="search" placeholder="Хайх" /></th>
-                                    <th><input v-model="quick.org" type="search" placeholder="Хайх" /></th>
+                                    <th><input v-model="quick.person" type="search" placeholder="Хайх" /></th>
                                     <th :colspan="calendar.length" />
                                     <th />
                                     <th />
@@ -301,7 +301,13 @@ const openedTotal = computed(() => {
                                         />
                                     </td>
                                     <td class="ui-register__cell--no">{{ index + 1 }}</td>
-                                    <td class="px-1.5 py-1.5 text-center text-xs">
+                                    <td class="px-1 py-1 text-center text-xs text-slate-600">
+                                        <span class="ui-clamp-2">{{ dash(person.unit) }}</span>
+                                    </td>
+                                    <td class="px-1 py-1 text-center text-xs text-slate-600">
+                                        <span class="ui-clamp-2">{{ dash(person.position) }}</span>
+                                    </td>
+                                    <td class="px-1 py-1 text-center text-xs">
                                         <button
                                             type="button"
                                             class="font-medium text-brand-navy-700 hover:underline"
@@ -310,12 +316,6 @@ const openedTotal = computed(() => {
                                         >
                                             {{ person.person_name }}
                                         </button>
-                                    </td>
-                                    <td class="px-1.5 py-1.5 text-center text-xs text-slate-600">
-                                        <span class="ui-clamp-2">{{ dash(person.position) }}</span>
-                                    </td>
-                                    <td class="px-1.5 py-1.5 text-center text-xs text-slate-600">
-                                        <span class="ui-clamp-2">{{ dash(person.org_name) }}</span>
                                     </td>
                                     <td
                                         v-for="day in calendar"
@@ -332,9 +332,9 @@ const openedTotal = computed(() => {
                                             {{ person.days[day.date].code }}
                                         </span>
                                     </td>
-                                    <td class="px-1 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ person.totals.annual_leave || '' }}</td>
-                                    <td class="px-1 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ person.totals.assignment || '' }}</td>
-                                    <td class="px-1 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ person.totals.leave || '' }}</td>
+                                    <td class="px-0.5 py-1 text-center text-xs tabular-nums text-slate-600">{{ person.totals.annual_leave || '' }}</td>
+                                    <td class="px-0.5 py-1 text-center text-xs tabular-nums text-slate-600">{{ person.totals.assignment || '' }}</td>
+                                    <td class="px-0.5 py-1 text-center text-xs tabular-nums text-slate-600">{{ person.totals.leave || '' }}</td>
                                 </tr>
                                 <tr v-if="visiblePeople.length === 0">
                                     <td :colspan="calendar.length + 8" class="ui-register__empty">
@@ -374,8 +374,8 @@ const openedTotal = computed(() => {
                             <dd class="font-medium text-slate-700">{{ dash(opened.position) }}</dd>
                         </div>
                         <div class="flex gap-2">
-                            <dt class="w-32 shrink-0 text-slate-500">Байгууллага</dt>
-                            <dd class="font-medium text-slate-700">{{ dash(opened.org_name) }}</dd>
+                            <dt class="w-32 shrink-0 text-slate-500">Хэлтэс</dt>
+                            <dd class="font-medium text-slate-700">{{ dash(opened.unit) }}</dd>
                         </div>
                     </dl>
                     <dl class="space-y-1 text-sm">
