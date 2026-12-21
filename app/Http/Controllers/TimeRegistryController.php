@@ -118,7 +118,6 @@ class TimeRegistryController extends Controller
             'tabs' => $tabs,
             'filters' => $filters,
             'allowed' => $allowed,
-            'codes' => self::KIND_CODES,
         ]);
     }
 
