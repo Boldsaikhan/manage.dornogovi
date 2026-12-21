@@ -153,65 +153,89 @@ const openedTotal = computed(() => {
             </div>
 
             <template v-else>
-                <div class="ui-card-pad space-y-3">
-                    <div class="flex flex-wrap gap-2">
-                        <button
-                            v-for="tab in tabs"
-                            :key="tab.value"
-                            type="button"
-                            class="ui-btn-ghost !py-1 text-xs"
-                            :class="filters.kind === tab.value ? 'bg-brand-orange-100 text-brand-navy-900' : ''"
-                            @click="apply({ kind: tab.value })"
-                        >
-                            {{ tab.label }}
-                            <span class="ml-1 tabular-nums text-slate-400">{{ tab.count }}</span>
-                        </button>
+                <form class="ui-card-pad flex flex-wrap items-center gap-2" @submit.prevent="apply()">
+                    <!-- Хугацаа: сар урагш, хойш шилжүүлэх сумтай -->
+                    <button type="button" class="ui-icon-btn" title="Өмнөх сар" @click="shiftMonth(-1)">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M15 18l-6-6 6-6" />
+                        </svg>
+                    </button>
+                    <svg class="h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" />
+                    </svg>
+                    <input v-model="form.from" type="date" class="ui-input w-36 !py-1 text-xs" title="Эхлэх огноо" />
+                    <span class="text-slate-400">–</span>
+                    <input v-model="form.to" type="date" class="ui-input w-36 !py-1 text-xs" title="Дуусах огноо" />
+                    <button type="button" class="ui-icon-btn" title="Дараах сар" @click="shiftMonth(1)">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 18l6-6-6-6" />
+                        </svg>
+                    </button>
+
+                    <!-- Хайлт: Enter дарахад шүүнэ -->
+                    <div class="relative">
+                        <svg class="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3" />
+                        </svg>
+                        <input
+                            v-model="form.q"
+                            type="search"
+                            class="ui-input w-48 !py-1 !pl-8 text-xs"
+                            placeholder="Нэр, газар, ажил"
+                            title="Нэр, очих газар, ажлаар хайна"
+                        />
                     </div>
+                    <button type="submit" class="ui-icon-btn" title="Хайх">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3" />
+                        </svg>
+                    </button>
+                    <button v-if="hasFilters" type="button" class="ui-icon-btn" title="Хайлтыг цэвэрлэх" @click="clear">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                    </button>
 
-                    <form class="flex flex-wrap items-end gap-2" @submit.prevent="apply()">
-                        <button type="button" class="ui-icon-btn" title="Өмнөх сар" @click="shiftMonth(-1)">‹</button>
-                        <label class="block">
-                            <span class="ui-label">Эхлэл</span>
-                            <input v-model="form.from" type="date" class="ui-input w-44" />
-                        </label>
-                        <label class="block">
-                            <span class="ui-label">Төгсгөл</span>
-                            <input v-model="form.to" type="date" class="ui-input w-44" />
-                        </label>
-                        <button type="button" class="ui-icon-btn" title="Дараах сар" @click="shiftMonth(1)">›</button>
-                        <label class="block">
-                            <span class="ui-label">Нэр, газар, ажил</span>
-                            <input v-model="form.q" type="search" class="ui-input w-56" placeholder="Хайх" />
-                        </label>
-                        <button type="submit" class="ui-btn-primary">Хайх</button>
-                        <button v-if="hasFilters" type="button" class="ui-btn-ghost" @click="clear">Цэвэрлэх</button>
+                    <span class="mx-1 h-6 w-px bg-slate-200 dark:bg-slate-700" />
 
-                        <Dropdown align="right" width="56" class="ml-auto">
-                            <template #trigger>
-                                <button type="button" class="ui-icon-btn" title="Excel татах">
-                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
-                                    </svg>
-                                </button>
-                            </template>
-                            <template #content>
-                                <p class="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                                    {{ selected.length > 0 ? `Сонгосон ${selected.length} хүн` : 'Бүх албан хаагч' }}
-                                </p>
-                                <button
-                                    v-for="item in downloadKinds"
-                                    :key="item.kind"
-                                    type="button"
-                                    class="block w-full px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                                    @click="download(item.kind)"
-                                >
-                                    {{ item.label }}
-                                </button>
-                            </template>
-                        </Dropdown>
-                    </form>
+                    <!-- Төрлөөр шүүх -->
+                    <button
+                        v-for="tab in tabs"
+                        :key="tab.value"
+                        type="button"
+                        class="ui-btn-ghost !py-1 text-xs"
+                        :class="filters.kind === tab.value ? 'bg-brand-orange-100 text-brand-navy-900' : ''"
+                        @click="apply({ kind: tab.value })"
+                    >
+                        {{ tab.label }}
+                        <span class="ml-1 tabular-nums text-slate-400">{{ tab.count }}</span>
+                    </button>
 
-                </div>
+                    <Dropdown align="right" width="56" class="ml-auto">
+                        <template #trigger>
+                            <button type="button" class="ui-icon-btn" title="Excel татах">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+                                </svg>
+                            </button>
+                        </template>
+                        <template #content>
+                            <p class="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                                {{ selected.length > 0 ? `Сонгосон ${selected.length} хүн` : 'Бүх албан хаагч' }}
+                            </p>
+                            <button
+                                v-for="item in downloadKinds"
+                                :key="item.kind"
+                                type="button"
+                                class="block w-full px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                                @click="download(item.kind)"
+                            >
+                                {{ item.label }}
+                            </button>
+                        </template>
+                    </Dropdown>
+                </form>
+
 
                 <TableScrollViewport max-height="min(72vh, calc(100dvh - 16rem))">
                     <div class="ui-register">
