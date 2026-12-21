@@ -131,9 +131,10 @@ class TimeRegistryController extends Controller
     {
         abort_unless(ModuleAccess::canView($request->user(), self::MODULE), 403);
 
+        $allowed = $this->allowedKinds($request);
         $kind = (string) $request->query('kind', '');
 
-        abort_unless(in_array($kind, $this->allowedKinds($request), true), 404);
+        abort_unless($kind === 'all' ? $allowed !== [] : in_array($kind, $allowed, true), 404);
 
         [$from, $to] = $this->range($request);
 
@@ -144,7 +145,11 @@ class TimeRegistryController extends Controller
             'to' => $to->toDateString(),
         ];
 
-        $rows = $this->rowsOf($request, $kind, $filters);
+        $rows = collect();
+
+        foreach ($kind === 'all' ? $allowed : [$kind] as $source) {
+            $rows = $rows->concat($this->rowsOf($request, $source, $filters));
+        }
 
         // Сонгосон мөр байвал зөвхөн тэдгээр албан хаагчийн бүртгэл.
         $people = collect(explode(',', (string) $request->query('people', '')))
@@ -160,11 +165,14 @@ class TimeRegistryController extends Controller
             ->sortBy(fn (array $row) => [$this->personKey($row['person_name']), $row['start_date'] ?? ''])
             ->values();
 
-        [$headings, $table] = $kind === 'leave'
-            ? $this->leaveSummaryTable($rows)
-            : $this->exportTable($kind, $rows);
+        [$headings, $table] = match ($kind) {
+            'leave' => $this->leaveSummaryTable($rows),
+            'all' => $this->combinedTable($rows),
+            default => $this->exportTable($kind, $rows),
+        };
 
-        $title = self::KIND_LABELS[$kind].' '.$filters['from'].' — '.$filters['to'];
+        $label = $kind === 'all' ? 'Цаг бүртгэл' : self::KIND_LABELS[$kind];
+        $title = $label.' '.$filters['from'].' — '.$filters['to'];
         $tmp = tempnam(sys_get_temp_dir(), 'time_registry_');
         $path = $tmp.'.xlsx';
 
@@ -182,6 +190,35 @@ class TimeRegistryController extends Controller
                 ."filename*=UTF-8''".rawurlencode($title.'.xlsx'),
             'Content-Length' => (string) strlen($content),
         ]);
+    }
+
+    /**
+     * Бүх төрлийг нэг хуудсанд — төрлийн багана нэмэгдэнэ.
+     *
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $rows
+     * @return array{0: list<string>, 1: list<list<string>>}
+     */
+    private function combinedTable($rows): array
+    {
+        $headings = [
+            'Д/д', 'Төрөл', 'Хэлтэс', 'Албан тушаал', 'Нэр',
+            'Тайлбар', 'Эхлэх', 'Дуусах', 'Хоног', 'Төлөв',
+        ];
+
+        $table = $rows->values()->map(fn (array $row, int $index) => [
+            (string) ($index + 1),
+            (string) $row['kind_label'],
+            (string) $row['unit'],
+            (string) $row['position'],
+            (string) $row['person_name'],
+            (string) $row['detail'],
+            (string) ($row['start_date'] ?? ''),
+            (string) ($row['end_date'] ?? ''),
+            (string) ($row['days'] ?? ''),
+            (string) $row['status'],
+        ])->all();
+
+        return [$headings, $table];
     }
 
     /**

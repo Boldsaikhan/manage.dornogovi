@@ -226,6 +226,50 @@ class TimeRegistryExportTest extends TestCase
         $this->assertStringNotContainsString('Хаана, ямар ажлаар', $text);
     }
 
+    public function test_all_kinds_come_down_in_one_sheet(): void
+    {
+        $this->seedAll();
+
+        $rows = $this->sheetRows($this->actingAs($this->admin())
+            ->get('/modules/time-registry/export?kind=all&'.self::RANGE)
+            ->getContent());
+
+        $this->assertSame(
+            ['Д/д', 'Төрөл', 'Хэлтэс', 'Албан тушаал', 'Нэр', 'Тайлбар', 'Эхлэх', 'Дуусах', 'Хоног', 'Төлөв'],
+            $rows[0],
+        );
+
+        $kinds = collect(array_slice($rows, 1))->pluck(1)->unique()->sort()->values()->all();
+
+        $this->assertSame(['Томилолт', 'Чөлөө', 'Ээлжийн амралт'], $kinds);
+        $this->assertCount(5, $rows, 'Толгой + дөрвөн бүртгэл.');
+    }
+
+    public function test_the_combined_sheet_only_holds_what_the_user_may_see(): void
+    {
+        $this->seedAll();
+
+        $user = User::factory()->create(['is_admin' => false]);
+        $this->grantModule($user, 'time_registry', 'view');
+        $this->grantModule($user, 'assignments', 'view');
+
+        $rows = $this->sheetRows($this->actingAs($user)
+            ->get('/modules/time-registry/export?kind=all&'.self::RANGE)
+            ->getContent());
+
+        $this->assertSame(['Томилолт'], collect(array_slice($rows, 1))->pluck(1)->unique()->all());
+    }
+
+    public function test_the_combined_sheet_is_closed_without_any_register(): void
+    {
+        $user = User::factory()->create(['is_admin' => false]);
+        $this->grantModule($user, 'time_registry', 'view');
+
+        $this->actingAs($user)
+            ->get('/modules/time-registry/export?kind=all&'.self::RANGE)
+            ->assertNotFound();
+    }
+
     public function test_a_kind_the_user_cannot_view_is_refused(): void
     {
         $this->seedAll();

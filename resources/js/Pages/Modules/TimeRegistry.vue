@@ -107,7 +107,10 @@ const toggleAll = () => {
 };
 
 /** Татах — зөвхөн харах эрхтэй төрлүүд сонголтод гарна. */
-const downloadKinds = computed(() => props.allowed.map((kind) => ({ kind, label: kindLabels[kind] })));
+const downloadKinds = computed(() => [
+    { kind: 'all', label: 'Бүгд' },
+    ...props.allowed.map((kind) => ({ kind, label: kindLabels[kind] })),
+]);
 
 const download = (kind) => {
     const params = new URLSearchParams({
@@ -236,6 +239,7 @@ const openedTotal = computed(() => {
                                 :key="item.kind"
                                 type="button"
                                 class="block w-full px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                                :class="item.kind === 'all' ? 'border-b border-slate-200 font-semibold dark:border-slate-700' : ''"
                                 @click="download(item.kind)"
                             >
                                 {{ item.label }}
