@@ -75,6 +75,8 @@ class TimeRegistryExportTest extends TestCase
 
         $text = $this->sheetText($response->getContent());
 
+        $this->assertStringContainsString('Хэлтэс', $text);
+        $this->assertStringNotContainsString('Байгууллага', $text);
         $this->assertStringContainsString('Хаана, ямар ажлаар', $text);
         $this->assertStringContainsString('Улаанбаатар хотод — албан ажлаар', $text);
         $this->assertStringContainsString('Д.Дорж', $text);

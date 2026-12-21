@@ -195,7 +195,7 @@ class TimeRegistryController extends Controller
             default => null,
         };
 
-        $headings = ['Д/д', 'Овог, нэр', 'Албан тушаал', 'Байгууллага'];
+        $headings = ['Д/д', 'Хэлтэс', 'Албан тушаал', 'Овог, нэр'];
 
         if ($extra !== null) {
             $headings[] = $extra;
@@ -206,9 +206,9 @@ class TimeRegistryController extends Controller
         $table = $rows->values()->map(function (array $row, int $index) use ($extra) {
             $cells = [
                 (string) ($index + 1),
-                (string) $row['person_name'],
+                (string) $row['unit'],
                 (string) $row['position'],
-                (string) $row['org_name'],
+                (string) $row['person_name'],
             ];
 
             if ($extra !== null) {
@@ -326,20 +326,20 @@ class TimeRegistryController extends Controller
                     'key' => $key,
                     'person_name' => $name,
                     'position' => '',
-                    'org_name' => '',
+                    'unit' => '',
                     'days' => [],
                     'totals' => ['annual_leave' => 0, 'assignment' => 0, 'leave' => 0],
                     'records' => [],
                 ];
             }
 
-            // Албан тушаал, байгууллагыг хамгийн сүүлийн бөглөсөн мөрөөс авна.
+            // Албан тушаал, хэлтсийг хамгийн сүүлд бөглөсөн мөрөөс авна.
             if ($people[$key]['position'] === '' && $row['position'] !== '') {
                 $people[$key]['position'] = $row['position'];
             }
 
-            if ($people[$key]['org_name'] === '' && $row['org_name'] !== '') {
-                $people[$key]['org_name'] = $row['org_name'];
+            if ($people[$key]['unit'] === '' && $row['unit'] !== '') {
+                $people[$key]['unit'] = $row['unit'];
             }
 
             $people[$key]['records'][] = $row;
@@ -427,10 +427,12 @@ class TimeRegistryController extends Controller
      */
     private function rowsOf(Request $request, string $source, array $filters)
     {
+        $with = ['user:id,name,position,department_id', 'user.department:id,name', 'department:id,name'];
+
         $query = match ($source) {
-            'annual_leave' => AnnualLeave::query()->with(['user:id,name', 'department:id,name']),
-            'assignment' => TravelAssignment::query()->with(['user:id,name', 'department:id,name']),
-            default => Leave::query()->with(['user:id,name', 'department:id,name']),
+            'annual_leave' => AnnualLeave::query()->with($with),
+            'assignment' => TravelAssignment::query()->with($with),
+            default => Leave::query()->with($with),
         };
 
         ModuleOwnScope::apply($query, $request->user(), self::SOURCES[$source]);
@@ -491,6 +493,7 @@ class TimeRegistryController extends Controller
                 'annual_leave' => $inner->orWhere('position', 'like', $like)
                     ->orWhere('org_name', 'like', $like),
                 default => $inner->orWhere('reason', 'like', $like)
+                    ->orWhere('unit_name', 'like', $like)
                     ->orWhere('org_name', 'like', $like),
             };
         });
@@ -512,7 +515,7 @@ class TimeRegistryController extends Controller
             'kind_label' => self::KIND_LABELS[$source],
             'person_name' => $this->personName($row),
             'position' => $this->position($row, $source),
-            'org_name' => $this->orgName($row),
+            'unit' => $this->unitName($row, $source),
             'detail' => $this->detail($row, $source),
             'start_date' => $start,
             'end_date' => $end,
@@ -529,20 +532,29 @@ class TimeRegistryController extends Controller
         return $name !== '' ? $name : trim((string) ($row->user?->name ?? ''));
     }
 
+    /** Албан тушаал. Бүртгэлд байхгүй бол хэрэглэгчийн картаас авна. */
     private function position(Model $row, string $source): string
     {
-        if ($source === 'leave') {
-            return trim((string) ($row->unit_name ?? ''));
-        }
+        // Чөлөөний бүртгэлд албан тушаалын талбар байдаггүй.
+        $position = $source === 'leave' ? '' : trim((string) ($row->position ?? ''));
 
-        return trim((string) ($row->position ?? ''));
+        return $position !== '' ? $position : trim((string) ($row->user?->position ?? ''));
     }
 
-    private function orgName(Model $row): string
+    /** Хэлтэс. Чөлөөний бүртгэлд гараар бичсэн нэгж давуу эрхтэй. */
+    private function unitName(Model $row, string $source): string
     {
-        $org = trim((string) ($row->org_name ?? ''));
+        if ($source === 'leave') {
+            $unit = trim((string) ($row->unit_name ?? ''));
 
-        return $org !== '' ? $org : trim((string) ($row->department?->name ?? ''));
+            if ($unit !== '') {
+                return $unit;
+            }
+        }
+
+        $department = trim((string) ($row->department?->name ?? ''));
+
+        return $department !== '' ? $department : trim((string) ($row->user?->department?->name ?? ''));
     }
 
     /** Мөр бүрийн «юуны учир» багана. */
