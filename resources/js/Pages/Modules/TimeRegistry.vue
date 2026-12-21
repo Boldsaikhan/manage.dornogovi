@@ -13,7 +13,6 @@ const props = defineProps({
     tabs: { type: Array, default: () => [] },
     filters: { type: Object, default: () => ({ q: '', kind: 'all', from: '', to: '' }) },
     allowed: { type: Array, default: () => [] },
-    codes: { type: Object, default: () => ({}) },
 });
 
 const form = reactive({
@@ -186,14 +185,6 @@ const openedTotal = computed(() => {
                         </label>
                         <button type="submit" class="ui-btn-primary">Хайх</button>
                         <button v-if="hasFilters" type="button" class="ui-btn-ghost" @click="clear">Цэвэрлэх</button>
-                    </form>
-
-                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                        <span>Тэмдэглэгээ:</span>
-                        <span v-for="(code, kind) in codes" :key="kind" class="inline-flex items-center gap-1">
-                            <span class="inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-semibold" :class="kindClass[kind]">{{ code }}</span>
-                            {{ kindLabels[kind] }}
-                        </span>
 
                         <Dropdown align="right" width="56" class="ml-auto">
                             <template #trigger>
@@ -218,7 +209,8 @@ const openedTotal = computed(() => {
                                 </button>
                             </template>
                         </Dropdown>
-                    </div>
+                    </form>
+
                 </div>
 
                 <TableScrollViewport max-height="min(72vh, calc(100dvh - 16rem))">
