@@ -7,10 +7,12 @@ use App\Models\Leave;
 use App\Models\TravelAssignment;
 use App\Support\ModuleAccess;
 use App\Support\ModuleOwnScope;
+use App\Support\XlsxTableWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -121,6 +123,122 @@ class TimeRegistryController extends Controller
     }
 
     /**
+     * Нэг төрлийн бүртгэлийг Excel болгон татна.
+     *
+     * Хүснэгтээс мөр сонгосон бол зөвхөн тэр албан хаагчдынхыг авна.
+     */
+    public function export(Request $request, XlsxTableWriter $xlsx): HttpResponse
+    {
+        abort_unless(ModuleAccess::canView($request->user(), self::MODULE), 403);
+
+        $kind = (string) $request->query('kind', '');
+
+        abort_unless(in_array($kind, $this->allowedKinds($request), true), 404);
+
+        [$from, $to] = $this->range($request);
+
+        $filters = [
+            'q' => trim((string) $request->query('q', '')),
+            'kind' => $kind,
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+        ];
+
+        $rows = $this->rowsOf($request, $kind, $filters);
+
+        // Сонгосон мөр байвал зөвхөн тэдгээр албан хаагчийн бүртгэл.
+        $people = collect(explode(',', (string) $request->query('people', '')))
+            ->map(fn (string $name) => $this->personKey($name))
+            ->filter()
+            ->values();
+
+        if ($people->isNotEmpty()) {
+            $rows = $rows->filter(fn (array $row) => $people->contains($this->personKey($row['person_name'])));
+        }
+
+        $rows = $rows
+            ->sortBy(fn (array $row) => [$this->personKey($row['person_name']), $row['start_date'] ?? ''])
+            ->values();
+
+        [$headings, $table] = $this->exportTable($kind, $rows);
+
+        $title = self::KIND_LABELS[$kind].' '.$filters['from'].' — '.$filters['to'];
+        $tmp = tempnam(sys_get_temp_dir(), 'time_registry_');
+        $path = $tmp.'.xlsx';
+
+        try {
+            $xlsx->write($path, $title, $headings, $table);
+            $content = (string) file_get_contents($path);
+            @unlink($path);
+        } finally {
+            @unlink($tmp);
+        }
+
+        return response($content, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="time-registry.xlsx"; '
+                ."filename*=UTF-8''".rawurlencode($title.'.xlsx'),
+            'Content-Length' => (string) strlen($content),
+        ]);
+    }
+
+    /**
+     * Төрөл бүрийн баганууд.
+     *
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $rows
+     * @return array{0: list<string>, 1: list<list<string>>}
+     */
+    private function exportTable(string $kind, $rows): array
+    {
+        $extra = match ($kind) {
+            'assignment' => 'Хаана, ямар ажлаар',
+            'leave' => 'Төрөл',
+            default => null,
+        };
+
+        $headings = ['Д/д', 'Овог, нэр', 'Албан тушаал', 'Байгууллага'];
+
+        if ($extra !== null) {
+            $headings[] = $extra;
+        }
+
+        array_push($headings, 'Эхлэх', 'Дуусах', 'Хоног', 'Төлөв');
+
+        $table = $rows->values()->map(function (array $row, int $index) use ($extra) {
+            $cells = [
+                (string) ($index + 1),
+                (string) $row['person_name'],
+                (string) $row['position'],
+                (string) $row['org_name'],
+            ];
+
+            if ($extra !== null) {
+                $cells[] = (string) $row['detail'];
+            }
+
+            array_push(
+                $cells,
+                (string) ($row['start_date'] ?? ''),
+                (string) ($row['end_date'] ?? ''),
+                (string) ($row['days'] ?? ''),
+                (string) $row['status'],
+            );
+
+            return $cells;
+        })->all();
+
+        return [$headings, $table];
+    }
+
+    /** Нэрийг давхардуулахгүй харьцуулах хэлбэр. */
+    private function personKey(string $name): string
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', $name) ?? $name);
+
+        return $name === '' ? '' : mb_strtolower($name);
+    }
+
+    /**
      * Сонгосон хугацаа. Өгөөгүй бол энэ сар.
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}
@@ -202,7 +320,7 @@ class TimeRegistryController extends Controller
                 $name = 'Нэргүй';
             }
 
-            $key = mb_strtolower(preg_replace('/\s+/u', ' ', $name) ?? $name);
+            $key = $this->personKey($name);
 
             if (! isset($people[$key])) {
                 $people[$key] = [

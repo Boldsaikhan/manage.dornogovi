@@ -163,6 +163,7 @@ Route::middleware('auth')->group(function () {
 
     // Цаг бүртгэл — ээлжийн амралт, томилолт, чөлөөг нэг хүснэгтэд уншина.
     Route::get('/modules/time-registry', [TimeRegistryController::class, 'index'])->name('time-registry.index');
+    Route::get('/modules/time-registry/export', [TimeRegistryController::class, 'export'])->name('time-registry.export');
 
     Route::get('/modules/assignments', [ModuleResourceController::class, 'index'])->name('assignments.index');
     Route::get('/modules/assignments/{assignment}/sheet', [TravelAssignmentSheetController::class, 'show'])->name('assignments.sheet');
