@@ -2,17 +2,19 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import Modal from '@/Components/Modal.vue';
 import TableScrollViewport from '@/Components/TableScrollViewport.vue';
 
 const props = defineProps({
-    rows: { type: Array, default: () => [] },
+    people: { type: Array, default: () => [] },
+    calendar: { type: Array, default: () => [] },
     total: { type: Number, default: 0 },
     tabs: { type: Array, default: () => [] },
     filters: { type: Object, default: () => ({ q: '', kind: 'all', from: '', to: '' }) },
     allowed: { type: Array, default: () => [] },
+    codes: { type: Object, default: () => ({}) },
 });
 
-/** Серверээс ирсэн шүүлтийг хуулж, өөрчлөхөд нь буцааж илгээнэ. */
 const form = reactive({
     q: props.filters.q || '',
     from: props.filters.from || '',
@@ -33,55 +35,86 @@ const apply = (patch = {}) => {
     });
 };
 
+/** Сар урагш, хойш — хуанлийг нэг товчоор шилжүүлнэ. */
+const shiftMonth = (step) => {
+    const base = new Date(`${props.filters.from || new Date().toISOString().slice(0, 10)}T00:00:00`);
+    const start = new Date(base.getFullYear(), base.getMonth() + step, 1);
+    const end = new Date(base.getFullYear(), base.getMonth() + step + 1, 0);
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    form.from = iso(start);
+    form.to = iso(end);
+    apply();
+};
+
 const clear = () => {
     form.q = '';
-    form.from = '';
-    form.to = '';
     apply({ kind: 'all' });
 };
 
-const hasFilters = computed(
-    () => form.q !== '' || form.from !== '' || form.to !== '' || props.filters.kind !== 'all',
-);
+const hasFilters = computed(() => form.q !== '' || props.filters.kind !== 'all');
 
-/** Хүснэгтэн доторх багана тус бүрийн хурдан шүүлт. */
-const quick = reactive({ person: '', position: '', org: '', detail: '', status: '' });
+/** Хүснэгтэн доторх хурдан шүүлт — сервер рүү явахгүй. */
+const quick = reactive({ person: '', position: '', org: '' });
 
-const matches = (value, term) => {
-    if (term === '') {
-        return true;
-    }
+const matches = (value, term) => term === ''
+    || String(value ?? '').toLowerCase().includes(term.toLowerCase());
 
-    return String(value ?? '').toLowerCase().includes(term.toLowerCase());
+const visiblePeople = computed(() => props.people.filter((row) => matches(row.person_name, quick.person)
+    && matches(row.position, quick.position)
+    && matches(row.org_name, quick.org)));
+
+/** Төрөл бүрийн өнгө — хуанлийн нүд болон тэмдэглэгээнд. */
+const kindClass = {
+    annual_leave: 'bg-emerald-100 text-emerald-800',
+    assignment: 'bg-brand-navy-100 text-brand-navy-800',
+    leave: 'bg-brand-orange-100 text-brand-navy-900',
 };
 
-const visibleRows = computed(() => props.rows.filter((row) => matches(row.person_name, quick.person)
-    && matches(row.position, quick.position)
-    && matches(row.org_name, quick.org)
-    && matches(row.detail, quick.detail)
-    && matches(row.status, quick.status)));
-
-/** Төрөл бүрийн өнгөн тэмдэг — хүснэгтээс нэг харцаар ялгахад. */
-const kindClass = {
-    annual_leave: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-    assignment: 'bg-brand-navy-50 text-brand-navy-700 ring-brand-navy-200',
-    leave: 'bg-brand-orange-100 text-brand-navy-800 ring-brand-orange-300',
+const kindLabels = {
+    annual_leave: 'Ээлжийн амралт',
+    assignment: 'Томилолт',
+    leave: 'Чөлөө',
 };
 
 const dash = (value) => (value === null || value === '' ? '—' : value);
 
-const sheetEl = ref(null);
+/** Дэлгэрэнгүй цонх. */
+const opened = ref(null);
+
+const openPerson = (person) => {
+    opened.value = person;
+};
+
+const closePerson = () => {
+    opened.value = null;
+};
+
+/** Цонхонд өдөр тус бүрийн мөр — бүртгэлээ огноогоор нь эрэмбэлнэ. */
+const openedRecords = computed(() => {
+    if (!opened.value) {
+        return [];
+    }
+
+    return [...opened.value.records].sort((a, b) => String(a.start_date ?? '').localeCompare(String(b.start_date ?? '')));
+});
+
+const openedTotal = computed(() => {
+    if (!opened.value) {
+        return 0;
+    }
+
+    return Object.values(opened.value.totals).reduce((sum, value) => sum + value, 0);
+});
 </script>
 
 <template>
     <AuthenticatedLayout title="Цаг бүртгэл">
         <div class="ui-page">
-            <div class="flex flex-wrap items-end justify-between gap-3">
-                <p class="max-w-3xl text-sm text-slate-500">
-                    Ээлжийн амралт, томилолт, чөлөөний бүртгэлийг нэг дор харна.
-                    Энд зөвхөн уншина — засварыг тухайн бүртгэлийн цэсээс хийнэ.
-                </p>
-            </div>
+            <p class="max-w-3xl text-sm text-slate-500">
+                Ээлжийн амралт, томилолт, чөлөөг албан хаагч тус бүрээр нэг мөрөнд харуулна.
+                Нэр дээр дарж дэлгэрэнгүйг нь үзнэ. Энд зөвхөн уншина — засварыг тухайн бүртгэлийн цэсээс хийнэ.
+            </p>
 
             <div v-if="allowed.length === 0" class="ui-card-pad text-sm text-slate-500">
                 Ээлжийн амралт, томилолт, чөлөөний аль нэгийг харах эрх байхгүй байна.
@@ -104,98 +137,117 @@ const sheetEl = ref(null);
                     </div>
 
                     <form class="flex flex-wrap items-end gap-2" @submit.prevent="apply()">
+                        <button type="button" class="ui-icon-btn" title="Өмнөх сар" @click="shiftMonth(-1)">‹</button>
                         <label class="block">
-                            <span class="ui-label">Нэр, газар, ажил</span>
-                            <input v-model="form.q" type="search" class="ui-input w-64" placeholder="Хайх" />
-                        </label>
-                        <label class="block">
-                            <span class="ui-label">Хугацаа — эхлэл</span>
+                            <span class="ui-label">Эхлэл</span>
                             <input v-model="form.from" type="date" class="ui-input w-44" />
                         </label>
                         <label class="block">
-                            <span class="ui-label">Хугацаа — төгсгөл</span>
+                            <span class="ui-label">Төгсгөл</span>
                             <input v-model="form.to" type="date" class="ui-input w-44" />
+                        </label>
+                        <button type="button" class="ui-icon-btn" title="Дараах сар" @click="shiftMonth(1)">›</button>
+                        <label class="block">
+                            <span class="ui-label">Нэр, газар, ажил</span>
+                            <input v-model="form.q" type="search" class="ui-input w-56" placeholder="Хайх" />
                         </label>
                         <button type="submit" class="ui-btn-primary">Хайх</button>
                         <button v-if="hasFilters" type="button" class="ui-btn-ghost" @click="clear">Цэвэрлэх</button>
                     </form>
+
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <span>Тэмдэглэгээ:</span>
+                        <span v-for="(code, kind) in codes" :key="kind" class="inline-flex items-center gap-1">
+                            <span class="inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-semibold" :class="kindClass[kind]">{{ code }}</span>
+                            {{ kindLabels[kind] }}
+                        </span>
+                    </div>
                 </div>
 
-                <TableScrollViewport max-height="min(72vh, calc(100dvh - 14rem))">
-                    <div ref="sheetEl" class="ui-register">
-                        <table class="ui-register__table min-w-[72rem]">
-                            <colgroup>
-                                <col style="width: 3rem" />
-                                <col style="width: 8rem" />
-                                <col style="width: 11rem" />
-                                <col style="width: 12rem" />
-                                <col style="width: 10rem" />
-                                <col style="width: 18rem" />
-                                <col style="width: 7rem" />
-                                <col style="width: 7rem" />
-                                <col style="width: 5rem" />
-                                <col style="width: 8rem" />
-                            </colgroup>
+                <TableScrollViewport max-height="min(72vh, calc(100dvh - 16rem))">
+                    <div class="ui-register">
+                        <table class="ui-register__table">
                             <thead>
                                 <tr>
-                                    <th>Д/д</th>
-                                    <th>Төрөл</th>
-                                    <th>Овог, нэр</th>
-                                    <th>Албан тушаал</th>
-                                    <th>Байгууллага</th>
-                                    <th>Хаана, ямар ажлаар</th>
-                                    <th>Эхлэх</th>
-                                    <th>Дуусах</th>
-                                    <th>Хоног</th>
-                                    <th>Төлөв</th>
+                                    <th rowspan="2" style="width: 3rem">№</th>
+                                    <th rowspan="2" style="width: 11rem">Овог, нэр</th>
+                                    <th rowspan="2" style="width: 12rem">Албан тушаал</th>
+                                    <th rowspan="2" style="width: 10rem">Байгууллага</th>
+                                    <th
+                                        v-for="day in calendar"
+                                        :key="day.date"
+                                        class="!px-0"
+                                        style="width: 1.9rem"
+                                        :class="day.weekend ? 'text-rose-500' : ''"
+                                    >
+                                        {{ day.label }}
+                                    </th>
+                                    <th rowspan="2" style="width: 4.5rem">Амралт</th>
+                                    <th rowspan="2" style="width: 4.5rem">Томилолт</th>
+                                    <th rowspan="2" style="width: 4.5rem">Чөлөө</th>
+                                </tr>
+                                <tr>
+                                    <th
+                                        v-for="day in calendar"
+                                        :key="day.date"
+                                        class="!px-0 !py-0.5 text-[10px] font-normal"
+                                        :class="day.weekend ? 'text-rose-500' : 'text-slate-400'"
+                                    >
+                                        {{ day.weekday }}
+                                    </th>
                                 </tr>
                                 <tr class="ui-filters">
-                                    <th />
                                     <th />
                                     <th><input v-model="quick.person" type="search" placeholder="Хайх" /></th>
                                     <th><input v-model="quick.position" type="search" placeholder="Хайх" /></th>
                                     <th><input v-model="quick.org" type="search" placeholder="Хайх" /></th>
-                                    <th><input v-model="quick.detail" type="search" placeholder="Хайх" /></th>
+                                    <th :colspan="calendar.length" />
                                     <th />
                                     <th />
                                     <th />
-                                    <th><input v-model="quick.status" type="search" placeholder="Хайх" /></th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="(row, index) in visibleRows" :key="row.id">
+                                <tr v-for="(person, index) in visiblePeople" :key="person.key">
                                     <td class="ui-register__cell--no">{{ index + 1 }}</td>
-                                    <td class="px-1.5 py-1.5 text-center">
-                                        <Link
-                                            :href="row.url"
-                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
-                                            :class="kindClass[row.kind]"
-                                            :title="row.kind_label + ' — бүртгэл рүү очих'"
+                                    <td class="px-1.5 py-1.5 text-center text-xs">
+                                        <button
+                                            type="button"
+                                            class="font-medium text-brand-navy-700 hover:underline"
+                                            title="Дэлгэрэнгүйг харах"
+                                            @click="openPerson(person)"
                                         >
-                                            {{ row.kind_label }}
-                                        </Link>
-                                    </td>
-                                    <td class="px-1.5 py-1.5 text-center text-xs font-medium text-slate-700">
-                                        <span class="ui-clamp-1">{{ dash(row.person_name) }}</span>
+                                            {{ person.person_name }}
+                                        </button>
                                     </td>
                                     <td class="px-1.5 py-1.5 text-center text-xs text-slate-600">
-                                        <span class="ui-clamp-2">{{ dash(row.position) }}</span>
+                                        <span class="ui-clamp-2">{{ dash(person.position) }}</span>
                                     </td>
                                     <td class="px-1.5 py-1.5 text-center text-xs text-slate-600">
-                                        <span class="ui-clamp-2">{{ dash(row.org_name) }}</span>
+                                        <span class="ui-clamp-2">{{ dash(person.org_name) }}</span>
                                     </td>
-                                    <td class="px-1.5 py-1.5 text-left text-xs text-slate-600">
-                                        <span class="ui-clamp-2">{{ dash(row.detail) }}</span>
+                                    <td
+                                        v-for="day in calendar"
+                                        :key="day.date"
+                                        class="!px-0 !py-0.5 text-center"
+                                        :class="day.weekend && !person.days[day.date] ? 'bg-slate-50' : ''"
+                                    >
+                                        <span
+                                            v-if="person.days[day.date]"
+                                            class="inline-flex h-5 w-full items-center justify-center text-[11px] font-semibold"
+                                            :class="kindClass[person.days[day.date].kind]"
+                                            :title="`${day.date} — ${person.days[day.date].label}${person.days[day.date].detail ? ' — ' + person.days[day.date].detail : ''}`"
+                                        >
+                                            {{ person.days[day.date].code }}
+                                        </span>
                                     </td>
-                                    <td class="px-1.5 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ dash(row.start_date) }}</td>
-                                    <td class="px-1.5 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ dash(row.end_date) }}</td>
-                                    <td class="px-1.5 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ dash(row.days) }}</td>
-                                    <td class="px-1.5 py-1.5 text-center text-xs text-slate-600">{{ dash(row.status) }}</td>
+                                    <td class="px-1 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ person.totals.annual_leave || '' }}</td>
+                                    <td class="px-1 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ person.totals.assignment || '' }}</td>
+                                    <td class="px-1 py-1.5 text-center text-xs tabular-nums text-slate-600">{{ person.totals.leave || '' }}</td>
                                 </tr>
-                                <tr v-if="visibleRows.length === 0">
-                                    <td colspan="10" class="ui-register__empty">
-                                        <template v-if="hasFilters">Хайлтад тохирох бүртгэл олдсонгүй.</template>
-                                        <template v-else>Бүртгэл алга.</template>
+                                <tr v-if="visiblePeople.length === 0">
+                                    <td :colspan="calendar.length + 7" class="ui-register__empty">
+                                        Энэ хугацаанд бүртгэл алга.
                                     </td>
                                 </tr>
                             </tbody>
@@ -204,9 +256,92 @@ const sheetEl = ref(null);
                 </TableScrollViewport>
 
                 <p class="text-xs text-slate-400">
-                    Нийт {{ total }} бүртгэл. Хүснэгтэд {{ visibleRows.length }} мөр харагдаж байна.
+                    {{ visiblePeople.length }} албан хаагч, нийт {{ total }} бүртгэл.
                 </p>
             </template>
         </div>
+
+        <!-- Нэг хүний дэлгэрэнгүй -->
+        <Modal :show="opened !== null" max-width="4xl" @close="closePerson">
+            <div v-if="opened" class="space-y-4 p-6">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h2 class="ui-title">Цаг бүртгэлийн мэдээлэл</h2>
+                        <p class="ui-subtitle">Хугацаа: {{ filters.from }} — {{ filters.to }}</p>
+                    </div>
+                    <button type="button" class="ui-icon-btn" title="Хаах" @click="closePerson">✕</button>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <dl class="space-y-1 text-sm">
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-500">Нэр</dt>
+                            <dd class="font-semibold text-slate-800">{{ opened.person_name }}</dd>
+                        </div>
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-500">Албан тушаал</dt>
+                            <dd class="font-medium text-slate-700">{{ dash(opened.position) }}</dd>
+                        </div>
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-500">Байгууллага</dt>
+                            <dd class="font-medium text-slate-700">{{ dash(opened.org_name) }}</dd>
+                        </div>
+                    </dl>
+                    <dl class="space-y-1 text-sm">
+                        <div class="flex gap-2">
+                            <dt class="w-40 shrink-0 text-slate-500">Ээлжийн амралт</dt>
+                            <dd class="font-semibold tabular-nums text-slate-800">{{ opened.totals.annual_leave }} хоног</dd>
+                        </div>
+                        <div class="flex gap-2">
+                            <dt class="w-40 shrink-0 text-slate-500">Томилолт</dt>
+                            <dd class="font-semibold tabular-nums text-slate-800">{{ opened.totals.assignment }} хоног</dd>
+                        </div>
+                        <div class="flex gap-2">
+                            <dt class="w-40 shrink-0 text-slate-500">Чөлөө</dt>
+                            <dd class="font-semibold tabular-nums text-slate-800">{{ opened.totals.leave }} хоног</dd>
+                        </div>
+                        <div class="flex gap-2">
+                            <dt class="w-40 shrink-0 text-slate-500">Ажил дээрээ байгаагүй</dt>
+                            <dd class="font-semibold tabular-nums text-slate-800">{{ openedTotal }} хоног</dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <div class="ui-table-wrap">
+                    <table class="ui-table">
+                        <thead>
+                            <tr>
+                                <th>№</th>
+                                <th>Төрөл</th>
+                                <th>Эхлэх</th>
+                                <th>Дуусах</th>
+                                <th>Хоног</th>
+                                <th>Хаана, ямар ажлаар</th>
+                                <th>Төлөв</th>
+                                <th />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(record, index) in openedRecords" :key="record.id">
+                                <td class="text-center tabular-nums">{{ index + 1 }}</td>
+                                <td class="text-center">
+                                    <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="kindClass[record.kind]">
+                                        {{ record.kind_label }}
+                                    </span>
+                                </td>
+                                <td class="text-center tabular-nums">{{ dash(record.start_date) }}</td>
+                                <td class="text-center tabular-nums">{{ dash(record.end_date) }}</td>
+                                <td class="text-center tabular-nums">{{ dash(record.days) }}</td>
+                                <td>{{ dash(record.detail) }}</td>
+                                <td class="text-center">{{ dash(record.status) }}</td>
+                                <td class="text-center">
+                                    <Link :href="record.url" class="text-xs text-brand-navy-600 hover:underline">Бүртгэл</Link>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </Modal>
     </AuthenticatedLayout>
 </template>
