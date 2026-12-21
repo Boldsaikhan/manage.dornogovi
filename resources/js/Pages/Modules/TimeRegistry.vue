@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import Modal from '@/Components/Modal.vue';
 import TableScrollViewport from '@/Components/TableScrollViewport.vue';
+import { useStickyTableHead } from '@/composables/useStickyTableHead';
 
 const props = defineProps({
     people: { type: Array, default: () => [] },
@@ -14,6 +15,10 @@ const props = defineProps({
     filters: { type: Object, default: () => ({ q: '', kind: 'all', from: '', to: '' }) },
     allowed: { type: Array, default: () => [] },
 });
+
+/** Толгойг наалдуулна — гурван мөрт гарчгийн өндрийг JS бодитоор хэмжинэ. */
+const registerEl = ref(null);
+const { schedule: scheduleStickySync } = useStickyTableHead(() => registerEl.value);
 
 const form = reactive({
     q: props.filters.q || '',
@@ -26,6 +31,9 @@ watch(() => props.filters, (next) => {
     form.from = next.from || '';
     form.to = next.to || '';
 });
+
+// Хуанлийн багана өөрчлөгдвөл толгойн өндөр, өргөн хоёулаа шинэчлэгдэнэ.
+watch(() => [props.calendar.length, props.people.length], () => scheduleStickySync());
 
 const apply = (patch = {}) => {
     router.get(route('time-registry.index'), { ...props.filters, ...form, ...patch }, {
@@ -238,7 +246,7 @@ const openedTotal = computed(() => {
 
 
                 <TableScrollViewport max-height="min(72vh, calc(100dvh - 16rem))">
-                    <div class="ui-register">
+                    <div ref="registerEl" class="ui-register">
                         <table class="ui-register__table">
                             <thead>
                                 <tr>
