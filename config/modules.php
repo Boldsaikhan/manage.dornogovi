@@ -83,7 +83,10 @@ return [
             'route' => 'decrees.index',
             'group' => 'documents',
             'icon' => 'file',
-            'own_scope' => 'created_by',
+            // Харах (хамааралтай) = бүх захирамжийг үзнэ; оруулах/удирдах
+            // хамааралтай = зөвхөн өөрийн оруулсан мөрийг засна.
+            // Дотоод журам, салбарын хуультай ижил зарчим.
+            'own_scope' => 'public_read_own_write',
         ],
         [
             'key' => 'contracts',
