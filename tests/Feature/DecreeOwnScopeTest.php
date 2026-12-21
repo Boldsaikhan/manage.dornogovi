@@ -11,11 +11,8 @@ use Tests\TestCase;
 /**
  * Захирамжийн «хамааралтай» эрх.
  *
- * Харах (хамааралтай) = бүх захирамжийг үзнэ.
- * Оруулах/удирдах (хамааралтай) = зөвхөн өөрийн оруулсныг засна.
- *
- * Өмнө нь харах эрх нь ч «өөрийн оруулсан» гэж шүүгдэж байсан тул
- * тохиргоо хийсэн атал хүснэгт хоосон харагддаг байлаа.
+ * Бүх түвшинд зөвхөн өөрийн оруулсан мөр — харах ч мөн адил.
+ * Бүх захирамжийг үзүүлэхийг хүсвэл «Харах (бүгд)» гэж тохируулна.
  */
 class DecreeOwnScopeTest extends TestCase
 {
@@ -49,13 +46,25 @@ class DecreeOwnScopeTest extends TestCase
                 ->where('rows', fn ($rows) => count($rows) === $expected));
     }
 
-    public function test_view_own_still_shows_the_whole_register(): void
+    public function test_view_own_only_shows_its_own_rows(): void
+    {
+        $staff = $this->staff('view_own');
+        $other = User::factory()->create();
+
+        $this->decree($staff->id);
+        $this->decree($other->id);
+        $this->decree(null);
+
+        $this->assertRowCount($staff, 1);
+    }
+
+    public function test_plain_view_shows_the_whole_register(): void
     {
         $other = User::factory()->create();
         $this->decree($other->id);
         $this->decree(null);
 
-        $this->assertRowCount($this->staff('view_own'), 2);
+        $this->assertRowCount($this->staff('view'), 2);
     }
 
     public function test_add_own_only_reaches_its_own_rows(): void
