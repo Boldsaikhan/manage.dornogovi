@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AnnualLeave;
 use App\Models\Leave;
 use App\Models\TravelAssignment;
+use App\Support\LeaveLimits;
 use App\Support\ModuleAccess;
 use App\Support\ModuleOwnScope;
 use App\Support\XlsxTableWriter;
@@ -159,7 +160,9 @@ class TimeRegistryController extends Controller
             ->sortBy(fn (array $row) => [$this->personKey($row['person_name']), $row['start_date'] ?? ''])
             ->values();
 
-        [$headings, $table] = $this->exportTable($kind, $rows);
+        [$headings, $table] = $kind === 'leave'
+            ? $this->leaveSummaryTable($rows)
+            : $this->exportTable($kind, $rows);
 
         $title = self::KIND_LABELS[$kind].' '.$filters['from'].' — '.$filters['to'];
         $tmp = tempnam(sys_get_temp_dir(), 'time_registry_');
@@ -179,6 +182,139 @@ class TimeRegistryController extends Controller
                 ."filename*=UTF-8''".rawurlencode($title.'.xlsx'),
             'Content-Length' => (string) strlen($content),
         ]);
+    }
+
+    /**
+     * Чөлөөг нэгтгэсэн хүснэгт.
+     *
+     * Мөр нь албан хаагч, багана нь журмын заалт — нүдэнд тухайн заалтаар
+     * хэдэн удаа чөлөө авсныг бичнэ.
+     *
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $rows
+     * @return array{0: list<string>, 1: list<list<string>>}
+     */
+    private function leaveSummaryTable($rows): array
+    {
+        $rules = $this->leaveRules($rows);
+
+        $headings = ['Д/д', 'Хэлтэс', 'Албан тушаал', 'Нэр'];
+
+        foreach ($rules as $code => $label) {
+            $headings[] = $code === '' ? $label : $code.' — '.$label;
+        }
+
+        array_push($headings, 'Нийт удаа', 'Нийт хоног');
+
+        $people = [];
+
+        foreach ($rows as $row) {
+            $key = $this->personKey((string) $row['person_name']);
+
+            if (! isset($people[$key])) {
+                $people[$key] = [
+                    'unit' => (string) $row['unit'],
+                    'position' => (string) $row['position'],
+                    'person_name' => (string) $row['person_name'],
+                    'counts' => array_fill_keys(array_keys($rules), 0),
+                    'times' => 0,
+                    'days' => 0,
+                ];
+            }
+
+            $code = (string) $row['rule_code'];
+
+            if (! array_key_exists($code, $people[$key]['counts'])) {
+                $code = '';
+            }
+
+            $people[$key]['counts'][$code]++;
+            $people[$key]['times']++;
+            $people[$key]['days'] += (int) ($row['days'] ?? 0);
+
+            if ($people[$key]['unit'] === '') {
+                $people[$key]['unit'] = (string) $row['unit'];
+            }
+
+            if ($people[$key]['position'] === '') {
+                $people[$key]['position'] = (string) $row['position'];
+            }
+        }
+
+        $table = [];
+        $index = 0;
+
+        foreach ($people as $person) {
+            $cells = [
+                (string) (++$index),
+                $person['unit'],
+                $person['position'],
+                $person['person_name'],
+            ];
+
+            foreach (array_keys($rules) as $code) {
+                $count = $person['counts'][$code] ?? 0;
+                $cells[] = $count === 0 ? '' : (string) $count;
+            }
+
+            array_push($cells, (string) $person['times'], (string) $person['days']);
+
+            $table[] = $cells;
+        }
+
+        // Хамгийн сүүлд нийлбэрийн мөр.
+        if ($table !== []) {
+            $total = ['', '', '', 'Нийт'];
+
+            foreach (array_keys($rules) as $code) {
+                $sum = array_sum(array_column(array_column($people, 'counts'), $code));
+                $total[] = $sum === 0 ? '' : (string) $sum;
+            }
+
+            array_push(
+                $total,
+                (string) array_sum(array_column($people, 'times')),
+                (string) array_sum(array_column($people, 'days')),
+            );
+
+            $table[] = $total;
+        }
+
+        return [$headings, $table];
+    }
+
+    /**
+     * Хүснэгтийн толгойд гарах журмын заалтууд.
+     *
+     * Чөлөө олгох лимит нь хамрах хүрээ тус бүрт өөр байж болох тул
+     * тохиолдсон бүх хүрээний заалтыг нэгтгэнэ.
+     *
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $rows
+     * @return array<string, string> код => нэр
+     */
+    private function leaveRules($rows): array
+    {
+        $scopes = $rows->pluck('leave_scope')->unique()->values()->all();
+
+        if ($scopes === []) {
+            $scopes = [''];
+        }
+
+        $rules = [];
+
+        foreach ($scopes as $scope) {
+            foreach (LeaveLimits::all((string) $scope) as $rule) {
+                $code = trim((string) ($rule['code'] ?? ''));
+
+                if ($code !== '' && ! isset($rules[$code])) {
+                    $rules[$code] = (string) ($rule['label'] ?? $code);
+                }
+            }
+        }
+
+        // Заалт сонгоогүй чөлөөнүүд нэг баганад цугларна.
+        $rules[''] = 'Үндэслэл заагаагүй';
+
+        return $rules;
     }
 
     /**
@@ -521,6 +657,9 @@ class TimeRegistryController extends Controller
             'end_date' => $end,
             'days' => $this->days($row, $source, $start, $end),
             'status' => $this->status($row, $source),
+            // Чөлөөний нэгтгэсэн тайланд журмын заалтаар нь ангилна.
+            'rule_code' => $source === 'leave' ? trim((string) ($row->rule_code ?? '')) : '',
+            'leave_scope' => $source === 'leave' ? trim((string) ($row->scope ?? '')) : '',
             'url' => route(self::ROUTES[$source]),
         ];
     }
