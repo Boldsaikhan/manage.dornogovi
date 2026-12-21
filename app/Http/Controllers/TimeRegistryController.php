@@ -7,6 +7,7 @@ use App\Models\Leave;
 use App\Models\TravelAssignment;
 use App\Support\ModuleAccess;
 use App\Support\ModuleOwnScope;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -43,6 +44,22 @@ class TimeRegistryController extends Controller
         'leave' => 'leaves.index',
     ];
 
+    /** Хүснэгтийн нүдэнд багтаах богино тэмдэг. */
+    private const KIND_CODES = [
+        'annual_leave' => 'А',
+        'assignment' => 'Т',
+        'leave' => 'Ч',
+    ];
+
+    /** Нэг нүдэнд хоёр бүртгэл давхацвал дээд талынх нь харагдана. */
+    private const KIND_PRIORITY = ['annual_leave', 'leave', 'assignment'];
+
+    /** Да–Ням. Carbon-ы 0 = Ням тул эхэнд нь Ням байрлана. */
+    private const WEEKDAYS = ['Ня', 'Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя'];
+
+    /** Хуанлид зурах хамгийн урт хугацаа. */
+    private const MAX_DAYS = 92;
+
     public function index(Request $request): Response
     {
         abort_unless(ModuleAccess::canView($request->user(), self::MODULE), 403);
@@ -55,11 +72,13 @@ class TimeRegistryController extends Controller
             $kind = 'all';
         }
 
+        [$from, $to] = $this->range($request);
+
         $filters = [
             'q' => trim((string) $request->query('q', '')),
             'kind' => $kind,
-            'from' => trim((string) $request->query('from', '')),
-            'to' => trim((string) $request->query('to', '')),
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
         ];
 
         $rows = collect();
@@ -88,13 +107,183 @@ class TimeRegistryController extends Controller
             ];
         }
 
+        $calendar = $this->calendar($from, $to);
+
         return Inertia::render('Modules/TimeRegistry', [
-            'rows' => $rows->take(1000)->values()->all(),
+            'people' => $this->people($rows, $calendar),
+            'calendar' => $calendar,
             'total' => $rows->count(),
             'tabs' => $tabs,
             'filters' => $filters,
             'allowed' => $allowed,
+            'codes' => self::KIND_CODES,
         ]);
+    }
+
+    /**
+     * Сонгосон хугацаа. Өгөөгүй бол энэ сар.
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
+    private function range(Request $request): array
+    {
+        $today = CarbonImmutable::today();
+
+        $from = $this->parseDate((string) $request->query('from', '')) ?? $today->startOfMonth();
+        $to = $this->parseDate((string) $request->query('to', '')) ?? $from->endOfMonth();
+
+        if ($to->lessThan($from)) {
+            $to = $from;
+        }
+
+        // Хуанли хэт өргөн болбол уншиж болохоо больдог.
+        if ($from->diffInDays($to) >= self::MAX_DAYS) {
+            $to = $from->addDays(self::MAX_DAYS - 1);
+        }
+
+        return [$from, $to];
+    }
+
+    private function parseDate(string $value): ?CarbonImmutable
+    {
+        $value = trim($value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value)->startOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Хуанлийн баганууд — өдөр бүрийн дугаар, гаригийн товчлол.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function calendar(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $days = [];
+
+        for ($day = $from; $day->lessThanOrEqualTo($to); $day = $day->addDay()) {
+            $days[] = [
+                'date' => $day->toDateString(),
+                'label' => $day->format('d'),
+                'weekday' => self::WEEKDAYS[(int) $day->dayOfWeek],
+                'weekend' => in_array((int) $day->dayOfWeek, [0, 6], true),
+            ];
+        }
+
+        return $days;
+    }
+
+    /**
+     * Бүртгэлүүдийг хүн тус бүрээр нэгтгэнэ — нэр давхардахгүй.
+     *
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $rows
+     * @param  list<array<string, mixed>>  $calendar
+     * @return list<array<string, mixed>>
+     */
+    private function people($rows, array $calendar): array
+    {
+        $dates = array_column($calendar, 'date');
+        $first = $dates === [] ? null : $dates[0];
+        $last = $dates === [] ? null : end($dates);
+
+        $people = [];
+
+        foreach ($rows as $row) {
+            $name = trim((string) $row['person_name']);
+
+            if ($name === '') {
+                $name = 'Нэргүй';
+            }
+
+            $key = mb_strtolower(preg_replace('/\s+/u', ' ', $name) ?? $name);
+
+            if (! isset($people[$key])) {
+                $people[$key] = [
+                    'key' => $key,
+                    'person_name' => $name,
+                    'position' => '',
+                    'org_name' => '',
+                    'days' => [],
+                    'totals' => ['annual_leave' => 0, 'assignment' => 0, 'leave' => 0],
+                    'records' => [],
+                ];
+            }
+
+            // Албан тушаал, байгууллагыг хамгийн сүүлийн бөглөсөн мөрөөс авна.
+            if ($people[$key]['position'] === '' && $row['position'] !== '') {
+                $people[$key]['position'] = $row['position'];
+            }
+
+            if ($people[$key]['org_name'] === '' && $row['org_name'] !== '') {
+                $people[$key]['org_name'] = $row['org_name'];
+            }
+
+            $people[$key]['records'][] = $row;
+
+            $this->markDays($people[$key], $row, $first, $last);
+        }
+
+        $people = array_values($people);
+
+        usort($people, fn (array $a, array $b) => strcoll($a['person_name'], $b['person_name']));
+
+        return $people;
+    }
+
+    /**
+     * Нэг бүртгэлийн өдрүүдийг хуанлид тэмдэглэнэ.
+     *
+     * @param  array<string, mixed>  $person
+     * @param  array<string, mixed>  $row
+     */
+    private function markDays(array &$person, array $row, ?string $first, ?string $last): void
+    {
+        if ($row['start_date'] === null || $first === null || $last === null) {
+            return;
+        }
+
+        $start = max($row['start_date'], $first);
+        $end = min($row['end_date'] ?? $row['start_date'], $last);
+
+        if ($start > $end) {
+            return;
+        }
+
+        $kind = $row['kind'];
+        $day = CarbonImmutable::parse($start);
+        $stop = CarbonImmutable::parse($end);
+
+        for (; $day->lessThanOrEqualTo($stop); $day = $day->addDay()) {
+            $date = $day->toDateString();
+            $current = $person['days'][$date]['kind'] ?? null;
+
+            $person['totals'][$kind]++;
+
+            if ($current !== null && $this->rank($current) <= $this->rank($kind)) {
+                continue;
+            }
+
+            $person['days'][$date] = [
+                'kind' => $kind,
+                'code' => self::KIND_CODES[$kind],
+                'label' => self::KIND_LABELS[$kind],
+                'detail' => $row['detail'],
+            ];
+        }
+    }
+
+    private function rank(string $kind): int
+    {
+        $index = array_search($kind, self::KIND_PRIORITY, true);
+
+        return $index === false ? count(self::KIND_PRIORITY) : (int) $index;
     }
 
     /**

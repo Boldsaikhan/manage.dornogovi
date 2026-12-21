@@ -13,6 +13,9 @@ class TimeRegistryTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Бүх тест нэг хугацаанд ажиллана — өгөгдмөл нь энэ сар тул заана. */
+    private const RANGE = '?from=2026-06-01&to=2026-08-31';
+
     private function seedAll(): void
     {
         $owner = User::factory()->create();
@@ -47,18 +50,21 @@ class TimeRegistryTest extends TestCase
         ]);
     }
 
-    private function props(User $user, string $query = ''): array
+    private function props(User $user, string $query = self::RANGE): array
     {
         return $this->actingAs($user)
             ->get('/modules/time-registry'.$query)
             ->viewData('page')['props'];
     }
 
+    private function admin(): User
+    {
+        return User::factory()->create(['is_admin' => true]);
+    }
+
     public function test_the_menu_shows_up_in_the_sidebar(): void
     {
-        $props = $this->actingAs(User::factory()->create(['is_admin' => true]))
-            ->get('/modules/time-registry')
-            ->viewData('page')['props'];
+        $props = $this->props($this->admin());
 
         $labels = collect($props['moduleNav'])
             ->flatMap(fn (array $group) => collect($group['items'] ?? [])->pluck('label'))
@@ -67,41 +73,135 @@ class TimeRegistryTest extends TestCase
         $this->assertContains('Цаг бүртгэл', $labels);
     }
 
-    public function test_an_admin_sees_all_three_registers_in_one_table(): void
+    public function test_each_person_gets_one_row_however_many_records_they_have(): void
     {
-        $this->seedAll();
+        $owner = User::factory()->create();
 
-        $props = $this->props(User::factory()->create(['is_admin' => true]));
+        foreach ([['2026-06-01', '2026-06-02'], ['2026-06-10', '2026-06-11'], ['2026-07-05', '2026-07-05']] as [$start, $end]) {
+            TravelAssignment::create([
+                'user_id' => $owner->id,
+                'person_name' => 'Д.Дорж',
+                'destination' => 'Улаанбаатар хотод',
+                'start_date' => $start,
+                'end_date' => $end,
+            ]);
+        }
 
-        $this->assertSame(3, $props['total']);
-        $this->assertSame(
-            ['leave', 'assignment', 'annual_leave'],
-            collect($props['rows'])->pluck('kind')->all(),
-            'Хамгийн сүүлийн огноотой нь дээрээ байна.',
-        );
-        $this->assertSame(
-            ['Чөлөө', 'Томилолт', 'Ээлжийн амралт'],
-            collect($props['rows'])->pluck('kind_label')->all(),
-        );
+        $props = $this->props($this->admin());
+
+        $this->assertCount(1, $props['people'], 'Нэг хүн нэг мөр болно.');
+        $this->assertSame(3, $props['total'], 'Бүртгэлийн тоо хэвээрээ.');
+        $this->assertCount(3, $props['people'][0]['records']);
+        $this->assertSame(5, $props['people'][0]['totals']['assignment']);
     }
 
-    public function test_it_fills_the_shared_columns_from_each_register(): void
+    public function test_the_same_name_written_differently_still_merges(): void
+    {
+        $owner = User::factory()->create();
+
+        TravelAssignment::create([
+            'user_id' => $owner->id, 'person_name' => 'Д.Дорж',
+            'start_date' => '2026-06-01', 'end_date' => '2026-06-01',
+        ]);
+        Leave::create([
+            'user_id' => $owner->id, 'person_name' => ' Д.Дорж ', 'type' => 'tsalintai',
+            'start_date' => '2026-06-05', 'end_date' => '2026-06-05', 'days' => 1,
+        ]);
+
+        $this->assertCount(1, $this->props($this->admin())['people']);
+    }
+
+    public function test_every_day_of_a_record_is_marked_on_the_calendar(): void
+    {
+        $owner = User::factory()->create();
+
+        TravelAssignment::create([
+            'user_id' => $owner->id,
+            'person_name' => 'Д.Дорж',
+            'destination' => 'Улаанбаатар хотод',
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-03',
+        ]);
+
+        $days = $this->props($this->admin())['people'][0]['days'];
+
+        $this->assertSame(['2026-06-01', '2026-06-02', '2026-06-03'], array_keys($days));
+        $this->assertSame('Т', $days['2026-06-01']['code']);
+        $this->assertSame('Томилолт', $days['2026-06-01']['label']);
+    }
+
+    public function test_the_calendar_covers_the_whole_range_with_weekday_letters(): void
+    {
+        $props = $this->props($this->admin(), '?from=2026-12-01&to=2026-12-07');
+
+        $this->assertCount(7, $props['calendar']);
+        $this->assertSame('2026-12-01', $props['calendar'][0]['date']);
+        // 2026-12-01 бол Мягмар, 05–06 нь амралтын өдөр.
+        $this->assertSame('Мя', $props['calendar'][0]['weekday']);
+        $this->assertFalse($props['calendar'][0]['weekend']);
+        $this->assertTrue($props['calendar'][4]['weekend']);
+        $this->assertTrue($props['calendar'][5]['weekend']);
+    }
+
+    public function test_a_record_running_past_the_range_is_cut_at_its_edges(): void
+    {
+        $owner = User::factory()->create();
+
+        AnnualLeave::create([
+            'user_id' => $owner->id,
+            'person_name' => 'Б.Болд',
+            'start_date' => '2026-05-25',
+            'end_date' => '2026-06-03',
+        ]);
+
+        $days = $this->props($this->admin(), '?from=2026-06-01&to=2026-06-30')['people'][0]['days'];
+
+        $this->assertSame(['2026-06-01', '2026-06-02', '2026-06-03'], array_keys($days));
+    }
+
+    public function test_an_overlapping_day_shows_the_more_important_kind(): void
+    {
+        $owner = User::factory()->create();
+
+        TravelAssignment::create([
+            'user_id' => $owner->id, 'person_name' => 'Д.Дорж',
+            'start_date' => '2026-06-01', 'end_date' => '2026-06-01',
+        ]);
+        AnnualLeave::create([
+            'user_id' => $owner->id, 'person_name' => 'Д.Дорж',
+            'start_date' => '2026-06-01', 'end_date' => '2026-06-01',
+        ]);
+
+        $person = $this->props($this->admin())['people'][0];
+
+        $this->assertSame('annual_leave', $person['days']['2026-06-01']['kind']);
+        // Хоёулангийнх нь хоног тоологдоно.
+        $this->assertSame(1, $person['totals']['assignment']);
+        $this->assertSame(1, $person['totals']['annual_leave']);
+    }
+
+    public function test_the_detail_of_each_record_is_ready_for_the_popup(): void
     {
         $this->seedAll();
 
-        $rows = collect($this->props(User::factory()->create(['is_admin' => true]))['rows'])
-            ->keyBy('kind');
+        $people = collect($this->props($this->admin())['people'])->keyBy('person_name');
 
-        $this->assertSame('Улаанбаатар хотод — албан ажлаар', $rows['assignment']['detail']);
-        $this->assertSame(2, $rows['assignment']['days']);
-        $this->assertSame('Зөвшөөрсөн', $rows['assignment']['status']);
+        $assignment = $people['Д.Дорж']['records'][0];
+        $this->assertSame('Улаанбаатар хотод — албан ажлаар', $assignment['detail']);
+        $this->assertSame('Зөвшөөрсөн', $assignment['status']);
+        $this->assertSame(2, $assignment['days']);
 
-        $this->assertSame('Цалинтай', $rows['leave']['detail']);
-        $this->assertSame(1, $rows['leave']['days']);
-        $this->assertSame('Хүлээгдэж буй', $rows['leave']['status']);
+        $this->assertSame('Цалинтай', $people['С.Сараа']['records'][0]['detail']);
+    }
 
-        $this->assertSame(15, $rows['annual_leave']['days']);
-        $this->assertSame('Б.Болд', $rows['annual_leave']['person_name']);
+    public function test_people_are_listed_in_name_order(): void
+    {
+        $this->seedAll();
+
+        $this->assertSame(
+            ['Б.Болд', 'Д.Дорж', 'С.Сараа'],
+            collect($this->props($this->admin())['people'])->pluck('person_name')->all(),
+        );
     }
 
     public function test_a_register_the_user_cannot_view_stays_hidden(): void
@@ -110,12 +210,11 @@ class TimeRegistryTest extends TestCase
 
         $user = User::factory()->create(['is_admin' => false]);
         $this->grantModule($user, 'time_registry', 'view');
-        // Зөвхөн томилолтыг харах эрхтэй.
         $this->grantModule($user, 'assignments', 'view');
 
         $props = $this->props($user);
 
-        $this->assertSame(['assignment'], collect($props['rows'])->pluck('kind')->unique()->all());
+        $this->assertSame(['Д.Дорж'], collect($props['people'])->pluck('person_name')->all());
         $this->assertSame(['all', 'assignment'], collect($props['tabs'])->pluck('value')->all());
         $this->assertSame(['assignment'], $props['allowed']);
     }
@@ -128,10 +227,10 @@ class TimeRegistryTest extends TestCase
         $this->grantModule($user, 'time_registry', 'view');
         $this->grantModule($user, 'assignments', 'view');
 
-        $props = $this->props($user, '?kind=leave');
+        $props = $this->props($user, self::RANGE.'&kind=leave');
 
         $this->assertSame('all', $props['filters']['kind']);
-        $this->assertSame(['assignment'], collect($props['rows'])->pluck('kind')->unique()->all());
+        $this->assertSame(['Д.Дорж'], collect($props['people'])->pluck('person_name')->all());
     }
 
     public function test_view_own_shows_only_the_users_own_records(): void
@@ -140,33 +239,18 @@ class TimeRegistryTest extends TestCase
 
         $user = User::factory()->create(['is_admin' => false, 'name' => 'Н.Наран']);
 
-        // Томилолт нь эзэмшигчээрээ, чөлөө нь нэрээрээ холбогдоно.
         TravelAssignment::create([
-            'user_id' => $user->id,
-            'person_name' => 'Н.Наран',
-            'destination' => 'Сайншандад',
-            'start_date' => '2026-09-01',
-            'end_date' => '2026-09-02',
-        ]);
-        Leave::create([
-            'user_id' => $user->id,
-            'person_name' => 'Н.Наран',
-            'type' => 'tsalintai',
-            'start_date' => '2026-09-10',
-            'end_date' => '2026-09-10',
-            'days' => 1,
+            'user_id' => $user->id, 'person_name' => 'Н.Наран',
+            'destination' => 'Сайншандад', 'start_date' => '2026-07-01', 'end_date' => '2026-07-02',
         ]);
 
         $this->grantModule($user, 'time_registry', 'view_own');
         $this->grantModule($user, 'assignments', 'view');
         $this->grantModule($user, 'leaves', 'view');
 
-        $props = $this->props($user);
-
         $this->assertSame(
-            ['Н.Наран', 'Н.Наран'],
-            collect($props['rows'])->pluck('person_name')->all(),
-            'Бусдын бүртгэл орж болохгүй.',
+            ['Н.Наран'],
+            collect($this->props($user)['people'])->pluck('person_name')->all(),
         );
     }
 
@@ -182,31 +266,36 @@ class TimeRegistryTest extends TestCase
     {
         $this->seedAll();
 
-        $props = $this->props(User::factory()->create(['is_admin' => true]), '?kind=leave');
+        $props = $this->props($this->admin(), self::RANGE.'&kind=leave');
 
-        $this->assertSame(['leave'], collect($props['rows'])->pluck('kind')->all());
+        $this->assertSame(['С.Сараа'], collect($props['people'])->pluck('person_name')->all());
         // Таб дээрх тоо нь шүүлтээс үл хамаарч бүгдийг харуулна.
         $this->assertSame(3, collect($props['tabs'])->firstWhere('value', 'all')['count']);
-    }
-
-    public function test_the_date_range_keeps_overlapping_records(): void
-    {
-        $this->seedAll();
-
-        $props = $this->props(
-            User::factory()->create(['is_admin' => true]),
-            '?from=2026-06-10&to=2026-06-20',
-        );
-
-        $this->assertSame(['annual_leave'], collect($props['rows'])->pluck('kind')->all());
     }
 
     public function test_the_search_looks_at_the_destination_too(): void
     {
         $this->seedAll();
 
-        $props = $this->props(User::factory()->create(['is_admin' => true]), '?q=Улаанбаатар');
+        $props = $this->props($this->admin(), self::RANGE.'&q=Улаанбаатар');
 
-        $this->assertSame(['assignment'], collect($props['rows'])->pluck('kind')->all());
+        $this->assertSame(['Д.Дорж'], collect($props['people'])->pluck('person_name')->all());
+    }
+
+    public function test_without_a_range_it_shows_the_current_month(): void
+    {
+        $props = $this->props($this->admin(), '');
+
+        $this->assertSame(now()->startOfMonth()->toDateString(), $props['filters']['from']);
+        $this->assertSame(now()->endOfMonth()->toDateString(), $props['filters']['to']);
+    }
+
+    public function test_a_range_that_is_too_wide_is_trimmed(): void
+    {
+        $props = $this->props($this->admin(), '?from=2026-01-01&to=2026-12-31');
+
+        $this->assertCount(92, $props['calendar']);
+        $this->assertSame('2026-01-01', $props['filters']['from']);
+        $this->assertSame('2026-04-02', $props['filters']['to']);
     }
 }
