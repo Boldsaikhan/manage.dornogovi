@@ -276,7 +276,11 @@ class ModuleOwnScopeTest extends TestCase
             ->value('level'));
     }
 
-    public function test_user_with_view_own_sees_only_own_decrees(): void
+    /**
+     * Харах (хамааралтай) нь бүх захирамжийг үзүүлнэ — дотоод журам,
+     * салбарын хуультай ижил. Засах эрх нь л өөрийн мөрөөр хязгаарлагдана.
+     */
+    public function test_user_with_view_own_reads_the_whole_decree_register(): void
     {
         $viewer = User::factory()->create();
         $other = User::factory()->create();
@@ -300,9 +304,7 @@ class ModuleOwnScopeTest extends TestCase
         $this->actingAs($viewer)
             ->get(route('decrees.index', ['tab' => 'zahiramj_a']))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->has('rows', 1)
-                ->where('rows.0.title', 'Өөрийн захирамж'));
+            ->assertInertia(fn ($page) => $page->has('rows', 2));
     }
 
     public function test_edit_own_cannot_update_or_delete_others_decrees(): void
