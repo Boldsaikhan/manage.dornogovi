@@ -226,7 +226,7 @@ class TimeRegistryExportTest extends TestCase
         $this->assertStringNotContainsString('Хаана, ямар ажлаар', $text);
     }
 
-    public function test_all_kinds_come_down_in_one_sheet(): void
+    public function test_the_combined_sheet_is_one_summary_row_per_person(): void
     {
         $this->seedAll();
 
@@ -234,15 +234,75 @@ class TimeRegistryExportTest extends TestCase
             ->get('/modules/time-registry/export?kind=all&'.self::RANGE)
             ->getContent());
 
-        $this->assertSame(
-            ['Д/д', 'Төрөл', 'Хэлтэс', 'Албан тушаал', 'Нэр', 'Тайлбар', 'Эхлэх', 'Дуусах', 'Хоног', 'Төлөв'],
-            $rows[0],
-        );
+        $this->assertSame([
+            'Д/д', 'Хэлтэс', 'Албан тушаал', 'Нэр',
+            'Ээлжийн амралт — удаа', 'Ээлжийн амралт — хоног',
+            'Томилолт — удаа', 'Томилолт — хоног',
+            'Чөлөө — удаа', 'Чөлөө — хоног',
+            'Нийт удаа', 'Нийт хоног',
+        ], $rows[0]);
 
-        $kinds = collect(array_slice($rows, 1))->pluck(1)->unique()->sort()->values()->all();
+        // Нийт дүн хамгийн дээр, дараа нь нэрээр эрэмбэлсэн албан хаагчид.
+        $this->assertSame('НИЙТ', $rows[1][3]);
+        $this->assertSame(['Б.Болд', 'Д.Дорж', 'С.Сараа'], array_column(array_slice($rows, 2), 3));
+        $this->assertCount(5, $rows, 'Толгой + нийт + гурван хүн.');
+    }
 
-        $this->assertSame(['Томилолт', 'Чөлөө', 'Ээлжийн амралт'], $kinds);
-        $this->assertCount(5, $rows, 'Толгой + дөрвөн бүртгэл.');
+    public function test_the_combined_sheet_counts_times_and_days(): void
+    {
+        $owner = User::factory()->create();
+
+        foreach ([['2026-06-01', '2026-06-02'], ['2026-06-10', '2026-06-10']] as [$start, $end]) {
+            TravelAssignment::create([
+                'user_id' => $owner->id, 'person_name' => 'Д.Дорж',
+                'destination' => 'Сайншандад', 'start_date' => $start, 'end_date' => $end,
+            ]);
+        }
+
+        Leave::create([
+            'user_id' => $owner->id, 'person_name' => 'Д.Дорж', 'type' => 'tsalintai',
+            'start_date' => '2026-06-20', 'end_date' => '2026-06-24', 'days' => 5,
+        ]);
+
+        $rows = $this->sheetRows($this->actingAs($this->admin())
+            ->get('/modules/time-registry/export?kind=all&'.self::RANGE)
+            ->getContent());
+
+        $at = fn (string $needle) => collect($rows[0])->search($needle);
+        $person = $rows[2];
+
+        $this->assertSame('2', $person[$at('Томилолт — удаа')]);
+        $this->assertSame('3', $person[$at('Томилолт — хоног')], '2 хоног + 1 хоног.');
+        $this->assertSame('1', $person[$at('Чөлөө — удаа')]);
+        $this->assertSame('5', $person[$at('Чөлөө — хоног')]);
+        $this->assertSame('', $person[$at('Ээлжийн амралт — удаа')], 'Байхгүйг хоосон орхино.');
+        $this->assertSame('3', $person[$at('Нийт удаа')]);
+        $this->assertSame('8', $person[$at('Нийт хоног')]);
+
+        // Нэг хүн тул нийт дүн нь мөрийнхтэй ижил.
+        $this->assertSame('3', $rows[1][$at('Нийт удаа')]);
+        $this->assertSame('8', $rows[1][$at('Нийт хоног')]);
+    }
+
+    public function test_a_whole_year_can_be_downloaded(): void
+    {
+        $owner = User::factory()->create();
+
+        foreach (['2026-02-10', '2026-11-20'] as $start) {
+            TravelAssignment::create([
+                'user_id' => $owner->id, 'person_name' => 'Д.Дорж',
+                'destination' => 'Сайншандад', 'start_date' => $start, 'end_date' => $start,
+            ]);
+        }
+
+        $rows = $this->sheetRows($this->actingAs($this->admin())
+            ->get('/modules/time-registry/export?kind=all&from=2026-01-01&to=2026-12-31')
+            ->getContent());
+
+        $at = collect($rows[0])->search('Томилолт — удаа');
+
+        // Хуудасны 92 хоногийн хязгаар татахад үйлчлэхгүй.
+        $this->assertSame('2', $rows[2][$at]);
     }
 
     public function test_the_combined_sheet_only_holds_what_the_user_may_see(): void
@@ -257,7 +317,14 @@ class TimeRegistryExportTest extends TestCase
             ->get('/modules/time-registry/export?kind=all&'.self::RANGE)
             ->getContent());
 
-        $this->assertSame(['Томилолт'], collect(array_slice($rows, 1))->pluck(1)->unique()->all());
+        // Зөвхөн томилолтын багана дүүрнэ — нийт дүнгийн мөрөөр шалгана.
+        $at = fn (string $needle) => collect($rows[0])->search($needle);
+
+        $this->assertSame('НИЙТ', $rows[1][3]);
+        $this->assertSame('2', $rows[1][$at('Томилолт — удаа')], 'Хоёр томилолт.');
+        $this->assertSame('', $rows[1][$at('Чөлөө — удаа')]);
+        $this->assertSame('', $rows[1][$at('Ээлжийн амралт — удаа')]);
+        $this->assertSame(['Б.Болд', 'Д.Дорж'], array_column(array_slice($rows, 2), 3));
     }
 
     public function test_the_combined_sheet_is_closed_without_any_register(): void

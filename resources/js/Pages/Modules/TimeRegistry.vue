@@ -112,11 +112,32 @@ const downloadKinds = computed(() => [
     ...props.allowed.map((kind) => ({ kind, label: kindLabels[kind] })),
 ]);
 
+/** Татах хугацаа — хуудсынхаас тусдаа, жилээр ч сонгож болно. */
+const period = reactive({ from: props.filters.from || '', to: props.filters.to || '' });
+
+watch(() => props.filters, (next) => {
+    period.from = next.from || '';
+    period.to = next.to || '';
+});
+
+const useYear = () => {
+    const year = Number((period.from || props.filters.from || '').slice(0, 4))
+        || new Date().getFullYear();
+
+    period.from = `${year}-01-01`;
+    period.to = `${year}-12-31`;
+};
+
+const usePageRange = () => {
+    period.from = props.filters.from || '';
+    period.to = props.filters.to || '';
+};
+
 const download = (kind) => {
     const params = new URLSearchParams({
         kind,
-        from: props.filters.from || '',
-        to: props.filters.to || '',
+        from: period.from || props.filters.from || '',
+        to: period.to || props.filters.to || '',
         q: props.filters.q || '',
     });
 
@@ -222,7 +243,7 @@ const openedTotal = computed(() => {
                         <span class="ml-1 tabular-nums text-slate-400">{{ tab.count }}</span>
                     </button>
 
-                    <Dropdown align="right" width="56" class="ml-auto">
+                    <Dropdown align="right" width="72" class="ml-auto">
                         <template #trigger>
                             <button type="button" class="ui-icon-btn" title="Excel татах">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -234,6 +255,19 @@ const openedTotal = computed(() => {
                             <p class="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                                 {{ selected.length > 0 ? `Сонгосон ${selected.length} хүн` : 'Бүх албан хаагч' }}
                             </p>
+
+                            <!-- Татах хугацаа — хуудсынхаас өөр байж болно -->
+                            <div class="space-y-1.5 border-b border-slate-200 px-4 pb-3 pt-2 dark:border-slate-700">
+                                <div class="flex items-center gap-1">
+                                    <input v-model="period.from" type="date" class="ui-input w-full !py-1 text-xs" title="Татах хугацааны эхлэл" />
+                                    <span class="text-slate-400">–</span>
+                                    <input v-model="period.to" type="date" class="ui-input w-full !py-1 text-xs" title="Татах хугацааны төгсгөл" />
+                                </div>
+                                <div class="flex gap-1">
+                                    <button type="button" class="ui-btn-ghost !py-0.5 text-[11px]" @click="useYear">Бүтэн жил</button>
+                                    <button type="button" class="ui-btn-ghost !py-0.5 text-[11px]" @click="usePageRange">Хуудсынхаар</button>
+                                </div>
+                            </div>
                             <button
                                 v-for="item in downloadKinds"
                                 :key="item.kind"

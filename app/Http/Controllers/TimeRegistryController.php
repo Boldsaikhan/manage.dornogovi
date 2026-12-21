@@ -63,6 +63,9 @@ class TimeRegistryController extends Controller
     /** Хуанлид зурах хамгийн урт хугацаа. */
     private const MAX_DAYS = 92;
 
+    /** Татахад зөвшөөрөх хамгийн урт хугацаа — хэдэн жил ч байж болно. */
+    private const MAX_EXPORT_DAYS = 1100;
+
     public function index(Request $request): Response
     {
         abort_unless(ModuleAccess::canView($request->user(), self::MODULE), 403);
@@ -136,7 +139,8 @@ class TimeRegistryController extends Controller
 
         abort_unless($kind === 'all' ? $allowed !== [] : in_array($kind, $allowed, true), 404);
 
-        [$from, $to] = $this->range($request);
+        // Татахдаа жилээр ч сонгож болно — хуанлийн 92 хоногийн хязгаар үйлчлэхгүй.
+        [$from, $to] = $this->range($request, self::MAX_EXPORT_DAYS);
 
         $filters = [
             'q' => trim((string) $request->query('q', '')),
@@ -193,30 +197,103 @@ class TimeRegistryController extends Controller
     }
 
     /**
-     * Бүх төрлийг нэг хуудсанд — төрлийн багана нэмэгдэнэ.
+     * Бүх төрлийн нэгдсэн тайлан.
+     *
+     * Мөр нь албан хаагч, багана нь төрөл тус бүрийн удаа, хоног.
+     * Хамгийн дээр нь нийт дүнгийн мөр гарна.
      *
      * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $rows
      * @return array{0: list<string>, 1: list<list<string>>}
      */
     private function combinedTable($rows): array
     {
-        $headings = [
-            'Д/д', 'Төрөл', 'Хэлтэс', 'Албан тушаал', 'Нэр',
-            'Тайлбар', 'Эхлэх', 'Дуусах', 'Хоног', 'Төлөв',
-        ];
+        $headings = ['Д/д', 'Хэлтэс', 'Албан тушаал', 'Нэр'];
 
-        $table = $rows->values()->map(fn (array $row, int $index) => [
-            (string) ($index + 1),
-            (string) $row['kind_label'],
-            (string) $row['unit'],
-            (string) $row['position'],
-            (string) $row['person_name'],
-            (string) $row['detail'],
-            (string) ($row['start_date'] ?? ''),
-            (string) ($row['end_date'] ?? ''),
-            (string) ($row['days'] ?? ''),
-            (string) $row['status'],
-        ])->all();
+        foreach (self::KIND_LABELS as $label) {
+            array_push($headings, $label.' — удаа', $label.' — хоног');
+        }
+
+        array_push($headings, 'Нийт удаа', 'Нийт хоног');
+
+        $people = [];
+
+        foreach ($rows as $row) {
+            $key = $this->personKey((string) $row['person_name']);
+
+            if (! isset($people[$key])) {
+                $people[$key] = [
+                    'unit' => '',
+                    'position' => '',
+                    'person_name' => (string) $row['person_name'],
+                    'times' => array_fill_keys(array_keys(self::KIND_LABELS), 0),
+                    'days' => array_fill_keys(array_keys(self::KIND_LABELS), 0),
+                ];
+            }
+
+            if ($people[$key]['unit'] === '') {
+                $people[$key]['unit'] = (string) $row['unit'];
+            }
+
+            if ($people[$key]['position'] === '') {
+                $people[$key]['position'] = (string) $row['position'];
+            }
+
+            $kind = (string) $row['kind'];
+            $people[$key]['times'][$kind]++;
+            $people[$key]['days'][$kind] += (int) ($row['days'] ?? 0);
+        }
+
+        uasort($people, fn (array $a, array $b) => strcoll($a['person_name'], $b['person_name']));
+
+        $blank = fn (int $value) => $value === 0 ? '' : (string) $value;
+
+        $table = [];
+        $index = 0;
+
+        foreach ($people as $person) {
+            $cells = [
+                (string) (++$index),
+                $person['unit'],
+                $person['position'],
+                $person['person_name'],
+            ];
+
+            foreach (array_keys(self::KIND_LABELS) as $kind) {
+                $cells[] = $blank($person['times'][$kind]);
+                $cells[] = $blank($person['days'][$kind]);
+            }
+
+            array_push(
+                $cells,
+                $blank(array_sum($person['times'])),
+                $blank(array_sum($person['days'])),
+            );
+
+            $table[] = $cells;
+        }
+
+        if ($table === []) {
+            return [$headings, $table];
+        }
+
+        // Нийт дүн — хамгийн дээр.
+        $total = ['', '', '', 'НИЙТ'];
+        $allTimes = 0;
+        $allDays = 0;
+
+        foreach (array_keys(self::KIND_LABELS) as $kind) {
+            $times = array_sum(array_column(array_column($people, 'times'), $kind));
+            $days = array_sum(array_column(array_column($people, 'days'), $kind));
+            $allTimes += $times;
+            $allDays += $days;
+
+            $total[] = $blank($times);
+            $total[] = $blank($days);
+        }
+
+        array_push($total, $blank($allTimes), $blank($allDays));
+
+        array_unshift($table, $total);
 
         return [$headings, $table];
     }
@@ -415,7 +492,7 @@ class TimeRegistryController extends Controller
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}
      */
-    private function range(Request $request): array
+    private function range(Request $request, int $maxDays = self::MAX_DAYS): array
     {
         $today = CarbonImmutable::today();
 
@@ -427,8 +504,8 @@ class TimeRegistryController extends Controller
         }
 
         // Хуанли хэт өргөн болбол уншиж болохоо больдог.
-        if ($from->diffInDays($to) >= self::MAX_DAYS) {
-            $to = $from->addDays(self::MAX_DAYS - 1);
+        if ($from->diffInDays($to) >= $maxDays) {
+            $to = $from->addDays($maxDays - 1);
         }
 
         return [$from, $to];
