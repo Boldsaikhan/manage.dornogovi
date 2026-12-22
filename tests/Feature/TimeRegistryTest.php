@@ -222,9 +222,59 @@ class TimeRegistryTest extends TestCase
         $person = $this->props($this->admin())['people'][0];
 
         $this->assertSame('Төрийн захиргааны удирдлагын хэлтэс', $person['unit']);
-        // Албан тушаал нь хэрэглэгчийн картаас нөхөгдөнө.
-        $this->assertSame('Нягтлан бодогч', $person['position']);
+        // Бүртгэгчийн албан тушаал өөр хүнд наалдах ёсгүй.
+        $this->assertSame('', $person['position']);
         $this->assertArrayNotHasKey('org_name', $person);
+    }
+
+    /**
+     * Өөрийнхөө чөлөөг бүртгэсэн бол албан тушаал нь картаас нөхөгдөнө.
+     */
+    public function test_the_position_is_filled_in_for_the_person_themselves(): void
+    {
+        $department = \App\Models\Department::create(['name' => 'Санхүү, төрийн сангийн хэлтэс']);
+        $owner = User::factory()->create([
+            'name' => 'Сарангэрэл Сараа',
+            'position' => 'Нягтлан бодогч',
+            'department_id' => $department->id,
+        ]);
+
+        Leave::create([
+            'user_id' => $owner->id,
+            'person_name' => 'С.Сараа',
+            'type' => 'tsalintai',
+            'start_date' => '2026-06-01', 'end_date' => '2026-06-01', 'days' => 1,
+        ]);
+
+        $person = $this->props($this->admin())['people'][0];
+
+        $this->assertSame('Нягтлан бодогч', $person['position']);
+        $this->assertSame('Санхүү, төрийн сангийн хэлтэс', $person['unit']);
+    }
+
+    /**
+     * Бүртгэлд байхгүй бол утасны жагсаалтаас албан тушаалыг нь олно.
+     */
+    public function test_the_position_falls_back_to_the_phone_directory(): void
+    {
+        $owner = User::factory()->create(['name' => 'Бат Болд', 'position' => 'Нягтлан бодогч']);
+
+        \App\Models\PhoneDirectoryEntry::create([
+            'org_name' => 'Аймгийн Засаг даргын Тамгын газар',
+            'person_name' => 'Сарангэрэл Сараа',
+            'position' => 'Архивын эрхлэгч',
+        ]);
+
+        Leave::create([
+            'user_id' => $owner->id,
+            'person_name' => 'С.Сараа',
+            'type' => 'tsalintai',
+            'start_date' => '2026-06-01', 'end_date' => '2026-06-01', 'days' => 1,
+        ]);
+
+        $person = $this->props($this->admin())['people'][0];
+
+        $this->assertSame('Архивын эрхлэгч', $person['position']);
     }
 
     public function test_the_unit_falls_back_to_the_department_of_the_record(): void

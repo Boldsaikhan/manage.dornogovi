@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\AnnualLeave;
 use App\Models\Leave;
+use App\Models\PhoneDirectoryEntry;
 use App\Models\TravelAssignment;
 use App\Support\LeaveLimits;
 use App\Support\ModuleAccess;
 use App\Support\ModuleOwnScope;
+use App\Support\PersonName;
 use App\Support\XlsxTableWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -264,6 +266,9 @@ class TimeRegistryController extends Controller
 
         $blank = fn (int $value) => $value === 0 ? '' : (string) $value;
 
+        // Хэлтсээр нь бүлэглэж, дотор нь нэрийн дарааллаар.
+        $people = $this->sortedByUnit($people);
+
         $table = [];
         $index = 0;
 
@@ -330,11 +335,10 @@ class TimeRegistryController extends Controller
 
         $headings = ['Д/д', 'Хэлтэс', 'Албан тушаал', 'Нэр'];
 
-        // Үндэслэл бүрт удаа, хоног хоёулаа — нийт хоногийн задаргаа.
+        // Заалт бүрт «хэдэн удаа / хэдэн хоног» нэг нүдэнд.
         foreach ($rules as $code => $label) {
             $name = $code === '' ? $label : $code.' — '.$label;
-            $headings[] = $name.' (удаа)';
-            $headings[] = $name.' (хоног)';
+            $headings[] = $name.' (удаа / хоног)';
         }
 
         array_push($headings, 'Нийт удаа', 'Нийт хоног');
@@ -378,6 +382,9 @@ class TimeRegistryController extends Controller
             }
         }
 
+        // Хэлтсээр нь бүлэглэж, дотор нь нэрийн дарааллаар.
+        $people = $this->sortedByUnit($people);
+
         $table = [];
         $index = 0;
 
@@ -390,11 +397,10 @@ class TimeRegistryController extends Controller
             ];
 
             foreach (array_keys($rules) as $code) {
-                $count = $person['counts'][$code] ?? 0;
-                $days = $person['ruleDays'][$code] ?? 0;
-
-                $cells[] = $count === 0 ? '' : (string) $count;
-                $cells[] = $days === 0 ? '' : (string) $days;
+                $cells[] = $this->timesAndDays(
+                    $person['counts'][$code] ?? 0,
+                    $person['ruleDays'][$code] ?? 0,
+                );
             }
 
             array_push($cells, (string) $person['times'], (string) $person['days']);
@@ -407,11 +413,10 @@ class TimeRegistryController extends Controller
             $total = ['', '', '', 'Нийт'];
 
             foreach (array_keys($rules) as $code) {
-                $sum = array_sum(array_column(array_column($people, 'counts'), $code));
-                $sumDays = array_sum(array_column(array_column($people, 'ruleDays'), $code));
-
-                $total[] = $sum === 0 ? '' : (string) $sum;
-                $total[] = $sumDays === 0 ? '' : (string) $sumDays;
+                $total[] = $this->timesAndDays(
+                    array_sum(array_column(array_column($people, 'counts'), $code)),
+                    array_sum(array_column(array_column($people, 'ruleDays'), $code)),
+                );
             }
 
             array_push(
@@ -736,6 +741,37 @@ class TimeRegistryController extends Controller
     }
 
     /**
+     * «2 / 3» — хэдэн удаа, хэдэн хоног.
+     */
+    private function timesAndDays(int $times, int $days): string
+    {
+        return $times === 0 ? '' : $times.' / '.$days;
+    }
+
+    /**
+     * Хэлтсээр нь эрэмбэлнэ — хэлтэсгүй нь хамгийн сүүлд.
+     *
+     * @param  array<string, array<string, mixed>>  $people
+     * @return array<string, array<string, mixed>>
+     */
+    private function sortedByUnit(array $people): array
+    {
+        uasort($people, function (array $a, array $b): int {
+            $unitA = trim((string) $a['unit']);
+            $unitB = trim((string) $b['unit']);
+
+            if ($unitA === '' xor $unitB === '') {
+                return $unitA === '' ? 1 : -1;
+            }
+
+            return [$unitA, $this->personKey((string) $a['person_name'])]
+                <=> [$unitB, $this->personKey((string) $b['person_name'])];
+        });
+
+        return $people;
+    }
+
+    /**
      * Хүсэлтийн байгууллагын хүрээ. Өгөгдмөл нь АЗДТГ.
      */
     private function scope(Request $request): string
@@ -854,12 +890,85 @@ class TimeRegistryController extends Controller
     }
 
     /** Албан тушаал. Бүртгэлд байхгүй бол хэрэглэгчийн картаас авна. */
+    /**
+     * Албан тушаал.
+     *
+     * Бүртгэлийн `user` нь ЧӨЛӨӨ АВСАН хүн биш, ТҮҮНИЙГ БҮРТГЭСЭН хүн
+     * байж болно (хүний нөөцийн мэргэжилтэн бүгдийг нь оруулдаг). Тиймээс
+     * хэрэглэгчийн албан тушаалыг зөвхөн нэр нь таарвал авна; үгүй бол
+     * утасны жагсаалтаас хайна.
+     */
     private function position(Model $row, string $source): string
     {
         // Чөлөөний бүртгэлд албан тушаалын талбар байдаггүй.
         $position = $source === 'leave' ? '' : trim((string) ($row->position ?? ''));
 
-        return $position !== '' ? $position : trim((string) ($row->user?->position ?? ''));
+        if ($position !== '') {
+            return $position;
+        }
+
+        $name = trim((string) ($row->person_name ?? ''));
+
+        if ($this->isOwnRow($row, $name)) {
+            $own = trim((string) ($row->user?->position ?? ''));
+
+            if ($own !== '') {
+                return $own;
+            }
+        }
+
+        return $this->directoryPositions()[$this->personKey($name)] ?? '';
+    }
+
+    /**
+     * Мөрийн `user` нь уг бүртгэлийн эзэн мөн үү.
+     */
+    private function isOwnRow(Model $row, string $name): bool
+    {
+        $user = $row->user;
+
+        return $user !== null && ($name === '' || PersonName::matchesUser($user, $name));
+    }
+
+    /**
+     * Утасны жагсаалтын нэр → албан тушаал.
+     *
+     * @var array<string, string>|null
+     */
+    private ?array $directoryPositions = null;
+
+    /**
+     * @return array<string, string>
+     */
+    private function directoryPositions(): array
+    {
+        if ($this->directoryPositions !== null) {
+            return $this->directoryPositions;
+        }
+
+        $map = [];
+
+        foreach (PhoneDirectoryEntry::query()
+            ->whereNotNull('person_name')
+            ->orderBy('org_order')
+            ->orderBy('sort_order')
+            ->get(['person_name', 'position']) as $entry) {
+            $position = trim((string) $entry->position);
+
+            if ($position === '') {
+                continue;
+            }
+
+            foreach ([trim((string) $entry->person_name), PersonName::short($entry->person_name)] as $name) {
+                $key = $this->personKey((string) $name);
+
+                if ($key !== '' && ! isset($map[$key])) {
+                    $map[$key] = $position;
+                }
+            }
+        }
+
+        return $this->directoryPositions = $map;
     }
 
     /** Хэлтэс. Чөлөөний бүртгэлд гараар бичсэн нэгж давуу эрхтэй. */
@@ -875,7 +984,16 @@ class TimeRegistryController extends Controller
 
         $department = trim((string) ($row->department?->name ?? ''));
 
-        return $department !== '' ? $department : trim((string) ($row->user?->department?->name ?? ''));
+        if ($department !== '') {
+            return $department;
+        }
+
+        // Бүртгэгчийн хэлтсийг эзэн нь биш бол авахгүй.
+        if (! $this->isOwnRow($row, trim((string) ($row->person_name ?? '')))) {
+            return '';
+        }
+
+        return trim((string) ($row->user?->department?->name ?? ''));
     }
 
     /** Мөр бүрийн «юуны учир» багана. */

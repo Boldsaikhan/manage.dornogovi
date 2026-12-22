@@ -184,8 +184,8 @@ class TimeRegistryExportTest extends TestCase
             fn (string $cell) => str_contains($cell, $needle),
         );
 
-        $this->assertSame('2', $person[$at('5.4.4')], '5.4.4-өөр хоёр удаа.');
-        $this->assertSame('1', $person[$at('5.4.5')], '5.4.5-аар нэг удаа.');
+        $this->assertSame('2 / 3', $person[$at('5.4.4')], '5.4.4-өөр хоёр удаа, гурван хоног.');
+        $this->assertSame('1 / 3', $person[$at('5.4.5')], '5.4.5-аар нэг удаа, гурван хоног.');
         $this->assertSame('', $person[$at('Үндэслэл заагаагүй')]);
         $this->assertSame('3', $person[$at('Нийт удаа')]);
         $this->assertSame('6', $person[$at('Нийт хоног')]);
@@ -224,16 +224,54 @@ class TimeRegistryExportTest extends TestCase
             fn (string $cell) => str_contains($cell, $needle),
         );
 
-        // Заалт бүр «удаа», «хоног» гэсэн хос багантай.
-        $this->assertSame('2', $person[$at('5.4.4 — ')], '5.4.4-өөр хоёр удаа.');
-        $this->assertSame('3', $person[$at('5.4.4 — ') + 1], '5.4.4-өөр нийт гурван хоног.');
-        $this->assertSame('1', $person[$at('5.4.5 — ')]);
-        $this->assertSame('3', $person[$at('5.4.5 — ') + 1]);
+        // Заалт бүр «удаа / хоног» гэсэн нэг нүдэнд.
+        $this->assertStringContainsString('(удаа / хоног)', $headings[$at('5.4.4 — ')]);
+        $this->assertSame('2 / 3', $person[$at('5.4.4 — ')], '5.4.4-өөр хоёр удаа, гурван хоног.');
+        $this->assertSame('1 / 3', $person[$at('5.4.5 — ')]);
 
-        // Задаргааны нийлбэр нь нийт хоногтой таарна.
+        // Задаргааны хоногуудын нийлбэр нь нийт хоногтой таарна.
         $this->assertSame('6', $person[$at('Нийт хоног')]);
-        $this->assertSame('3', $total[$at('5.4.4 — ') + 1]);
+        $this->assertSame('2 / 3', $total[$at('5.4.4 — ')]);
         $this->assertSame('6', $total[$at('Нийт хоног')]);
+    }
+
+    /**
+     * Чөлөөний хүснэгт хэлтсийн дарааллаар эрэмбэлэгдэнэ.
+     */
+    public function test_the_leave_sheet_is_ordered_by_unit(): void
+    {
+        $owner = User::factory()->create();
+
+        foreach ([
+            ['Я.Янжмаа', 'Санхүү, төрийн сангийн хэлтэс'],
+            ['А.Алтан', 'Хууль, эрх зүйн хэлтэс'],
+            ['Б.Болор', 'Санхүү, төрийн сангийн хэлтэс'],
+            ['Э.Энхээ', ''],
+        ] as $index => [$name, $unit]) {
+            Leave::create([
+                'user_id' => $owner->id, 'person_name' => $name, 'unit_name' => $unit,
+                'type' => 'tsalintai', 'rule_code' => '5.4.4',
+                'start_date' => '2026-06-0'.($index + 1), 'end_date' => '2026-06-0'.($index + 1),
+                'days' => 1,
+            ]);
+        }
+
+        $rows = $this->sheetRows($this->actingAs($this->admin())
+            ->get('/modules/time-registry/export?kind=leave&'.self::RANGE)
+            ->getContent());
+
+        $names = [];
+
+        foreach (array_slice($rows, 1) as $row) {
+            if (($row[3] ?? '') === 'Нийт' || ($row[3] ?? '') === '') {
+                continue;
+            }
+
+            $names[] = $row[3];
+        }
+
+        // Хэлтсээрээ, дотроо нэрийн дарааллаар. Хэлтэсгүй нь сүүлд.
+        $this->assertSame(['Б.Болор', 'Я.Янжмаа', 'А.Алтан', 'Э.Энхээ'], $names);
     }
 
     public function test_a_leave_without_a_ground_lands_in_its_own_column(): void
