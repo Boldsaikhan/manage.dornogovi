@@ -25,4 +25,19 @@ class TimeRegistryStickyHeadTest extends TestCase
             $page,
         );
     }
+    /**
+     * Огноо тохируулахад татах цэс хаагдах ёсгүй.
+     *
+     * Dropdown нь агуулга дотроо дарахад хаагддаг тул хугацааны
+     * хэсгийн товшилтыг цааш нь дамжуулахгүй байх ёстой.
+     */
+    public function test_the_period_picker_does_not_close_the_download_menu(): void
+    {
+        $page = file_get_contents(resource_path('js/Pages/Modules/TimeRegistry.vue'));
+
+        $this->assertMatchesRegularExpression(
+            '/class="space-y-1\.5 border-b border-slate-200 px-4 pb-3 pt-2 dark:border-slate-700"\s*\n\s*@click\.stop/u',
+            $page,
+        );
+    }
 }
