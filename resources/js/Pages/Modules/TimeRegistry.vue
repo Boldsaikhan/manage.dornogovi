@@ -256,8 +256,15 @@ const openedTotal = computed(() => {
                                 {{ selected.length > 0 ? `Сонгосон ${selected.length} хүн` : 'Бүх албан хаагч' }}
                             </p>
 
-                            <!-- Татах хугацаа — хуудсынхаас өөр байж болно -->
-                            <div class="space-y-1.5 border-b border-slate-200 px-4 pb-3 pt-2 dark:border-slate-700">
+                            <!--
+                                Татах хугацаа — хуудсынхаас өөр байж болно.
+                                Цэс нь дотроо дарахад хаагддаг тул огноо сонгох
+                                хэсгийн товшилтыг цааш нь дамжуулахгүй.
+                            -->
+                            <div
+                                class="space-y-1.5 border-b border-slate-200 px-4 pb-3 pt-2 dark:border-slate-700"
+                                @click.stop
+                            >
                                 <div class="flex items-center gap-1">
                                     <input v-model="period.from" type="date" class="ui-input w-full !py-1 text-xs" title="Татах хугацааны эхлэл" />
                                     <span class="text-slate-400">–</span>
