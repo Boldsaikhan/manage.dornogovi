@@ -12,8 +12,9 @@ const props = defineProps({
     calendar: { type: Array, default: () => [] },
     total: { type: Number, default: 0 },
     tabs: { type: Array, default: () => [] },
-    filters: { type: Object, default: () => ({ q: '', kind: 'all', from: '', to: '' }) },
+    filters: { type: Object, default: () => ({ q: '', kind: 'all', scope: 'baiguullaga', from: '', to: '' }) },
     allowed: { type: Array, default: () => [] },
+    scopes: { type: Object, default: () => ({}) },
 });
 
 /** Толгойг наалдуулна — гурван мөрт гарчгийн өндрийг JS бодитоор хэмжинэ. */
@@ -112,6 +113,9 @@ const downloadKinds = computed(() => [
     ...props.allowed.map((kind) => ({ kind, label: kindLabels[kind] })),
 ]);
 
+/** Татахад юу хамрагдахыг цэсний толгойд бичнэ. */
+const scopeLabel = computed(() => props.scopes[props.filters.scope] || 'Бүх байгууллага');
+
 /** Татах хугацаа — хуудсынхаас тусдаа, жилээр ч сонгож болно. */
 const period = reactive({ from: props.filters.from || '', to: props.filters.to || '' });
 
@@ -136,6 +140,7 @@ const usePageRange = () => {
 const download = (kind) => {
     const params = new URLSearchParams({
         kind,
+        scope: props.filters.scope || 'baiguullaga',
         from: period.from || props.filters.from || '',
         to: period.to || props.filters.to || '',
         q: props.filters.q || '',
@@ -228,6 +233,17 @@ const openedTotal = computed(() => {
                         </svg>
                     </button>
 
+                    <!-- Байгууллагын хүрээ — өгөгдмөл нь АЗДТГ -->
+                    <select
+                        :value="filters.scope"
+                        class="ui-input w-28 !py-1 text-xs"
+                        title="Байгууллагын хүрээ"
+                        @change="apply({ scope: $event.target.value })"
+                    >
+                        <option v-for="(label, value) in scopes" :key="value" :value="value">{{ label }}</option>
+                        <option value="all">Бүгд</option>
+                    </select>
+
                     <span class="mx-1 h-6 w-px bg-slate-200 dark:bg-slate-700" />
 
                     <!-- Төрлөөр шүүх -->
@@ -253,7 +269,7 @@ const openedTotal = computed(() => {
                         </template>
                         <template #content>
                             <p class="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                                {{ selected.length > 0 ? `Сонгосон ${selected.length} хүн` : 'Бүх албан хаагч' }}
+                                {{ selected.length > 0 ? `Сонгосон ${selected.length} хүн` : `${scopeLabel} — бүх албан хаагч` }}
                             </p>
 
                             <!--

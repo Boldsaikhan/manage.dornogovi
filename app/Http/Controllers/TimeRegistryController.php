@@ -60,6 +60,17 @@ class TimeRegistryController extends Controller
     /** Да–Ням. Carbon-ы 0 = Ням тул эхэнд нь Ням байрлана. */
     private const WEEKDAYS = ['Ня', 'Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя'];
 
+    /**
+     * Байгууллагын хүрээ — чөлөө, ээлжийн амралтын бүртгэлийнхтэй ижил.
+     *
+     * Томилолтод ийм багана байхгүй — тэр нь бүхэлдээ АЗДТГ-ынх.
+     */
+    public const SCOPES = [
+        'baiguullaga' => 'АЗДТГ',
+        'agentlag' => 'Агентлаг',
+        'sum' => 'Сумд',
+    ];
+
     /** Хуанлид зурах хамгийн урт хугацаа. */
     private const MAX_DAYS = 92;
 
@@ -83,6 +94,7 @@ class TimeRegistryController extends Controller
         $filters = [
             'q' => trim((string) $request->query('q', '')),
             'kind' => $kind,
+            'scope' => $this->scope($request),
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
         ];
@@ -122,6 +134,7 @@ class TimeRegistryController extends Controller
             'tabs' => $tabs,
             'filters' => $filters,
             'allowed' => $allowed,
+            'scopes' => self::SCOPES,
         ]);
     }
 
@@ -145,6 +158,7 @@ class TimeRegistryController extends Controller
         $filters = [
             'q' => trim((string) $request->query('q', '')),
             'kind' => $kind,
+            'scope' => $this->scope($request),
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
         ];
@@ -176,7 +190,10 @@ class TimeRegistryController extends Controller
         };
 
         $label = $kind === 'all' ? 'Цаг бүртгэл' : self::KIND_LABELS[$kind];
-        $title = $label.' '.$filters['from'].' — '.$filters['to'];
+        $scopeLabel = self::SCOPES[$filters['scope']] ?? null;
+        $title = $label
+            .($scopeLabel ? ' ('.$scopeLabel.')' : '')
+            .' '.$filters['from'].' — '.$filters['to'];
         $tmp = tempnam(sys_get_temp_dir(), 'time_registry_');
         $path = $tmp.'.xlsx';
 
@@ -693,6 +710,7 @@ class TimeRegistryController extends Controller
             ModuleOwnScope::applyOwnRecords($query, $request->user(), self::SOURCES[$source]);
         }
 
+        $this->applyScope($query, $source, $filters['scope'] ?? 'baiguullaga');
         $this->applyDateRange($query, $filters);
         $this->applySearch($query, $source, $filters['q']);
 
@@ -702,6 +720,43 @@ class TimeRegistryController extends Controller
             ->limit(1000)
             ->get()
             ->map(fn (Model $row) => $this->serialize($row, $source));
+    }
+
+    /**
+     * Хүсэлтийн байгууллагын хүрээ. Өгөгдмөл нь АЗДТГ.
+     */
+    private function scope(Request $request): string
+    {
+        $scope = (string) $request->query('scope', 'baiguullaga');
+
+        if ($scope === 'all' || array_key_exists($scope, self::SCOPES)) {
+            return $scope;
+        }
+
+        return 'baiguullaga';
+    }
+
+    /**
+     * Байгууллагын хүрээгээр шүүнэ.
+     *
+     * Томилолтын бүртгэлд ийм багана байхгүй — бүгд АЗДТГ-ынх тул
+     * зөвхөн агентлаг, сумыг сонгоход хоосолно.
+     */
+    private function applyScope(Builder $query, string $source, string $scope): void
+    {
+        if ($scope === 'all') {
+            return;
+        }
+
+        if ($source === 'assignment') {
+            if ($scope !== 'baiguullaga') {
+                $query->whereRaw('1 = 0');
+            }
+
+            return;
+        }
+
+        $query->where('scope', $scope);
     }
 
     /**
