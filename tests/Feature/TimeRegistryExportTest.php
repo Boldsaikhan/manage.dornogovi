@@ -196,6 +196,46 @@ class TimeRegistryExportTest extends TestCase
         $this->assertSame('3', $total[$at('Нийт удаа')]);
     }
 
+    /**
+     * Нийт хоног нь үндэслэл тус бүрээр задарна.
+     */
+    public function test_the_leave_sheet_breaks_the_days_down_by_ground(): void
+    {
+        $owner = User::factory()->create();
+
+        foreach ([['5.4.4', 2], ['5.4.4', 1], ['5.4.5', 3]] as $index => [$rule, $days]) {
+            Leave::create([
+                'user_id' => $owner->id, 'person_name' => 'С.Сараа', 'type' => 'tsalintai',
+                'rule_code' => $rule,
+                'start_date' => '2026-06-0'.($index + 1), 'end_date' => '2026-06-0'.($index + 1),
+                'days' => $days,
+            ]);
+        }
+
+        $rows = $this->sheetRows($this->actingAs($this->admin())
+            ->get('/modules/time-registry/export?kind=leave&'.self::RANGE)
+            ->getContent());
+
+        $headings = $rows[0];
+        $person = $rows[1];
+        $total = $rows[count($rows) - 1];
+
+        $at = fn (string $needle) => collect($headings)->search(
+            fn (string $cell) => str_contains($cell, $needle),
+        );
+
+        // Заалт бүр «удаа», «хоног» гэсэн хос багантай.
+        $this->assertSame('2', $person[$at('5.4.4 — ')], '5.4.4-өөр хоёр удаа.');
+        $this->assertSame('3', $person[$at('5.4.4 — ') + 1], '5.4.4-өөр нийт гурван хоног.');
+        $this->assertSame('1', $person[$at('5.4.5 — ')]);
+        $this->assertSame('3', $person[$at('5.4.5 — ') + 1]);
+
+        // Задаргааны нийлбэр нь нийт хоногтой таарна.
+        $this->assertSame('6', $person[$at('Нийт хоног')]);
+        $this->assertSame('3', $total[$at('5.4.4 — ') + 1]);
+        $this->assertSame('6', $total[$at('Нийт хоног')]);
+    }
+
     public function test_a_leave_without_a_ground_lands_in_its_own_column(): void
     {
         $owner = User::factory()->create();

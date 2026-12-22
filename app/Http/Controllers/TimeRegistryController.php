@@ -330,8 +330,11 @@ class TimeRegistryController extends Controller
 
         $headings = ['Д/д', 'Хэлтэс', 'Албан тушаал', 'Нэр'];
 
+        // Үндэслэл бүрт удаа, хоног хоёулаа — нийт хоногийн задаргаа.
         foreach ($rules as $code => $label) {
-            $headings[] = $code === '' ? $label : $code.' — '.$label;
+            $name = $code === '' ? $label : $code.' — '.$label;
+            $headings[] = $name.' (удаа)';
+            $headings[] = $name.' (хоног)';
         }
 
         array_push($headings, 'Нийт удаа', 'Нийт хоног');
@@ -347,6 +350,7 @@ class TimeRegistryController extends Controller
                     'position' => (string) $row['position'],
                     'person_name' => (string) $row['person_name'],
                     'counts' => array_fill_keys(array_keys($rules), 0),
+                    'ruleDays' => array_fill_keys(array_keys($rules), 0),
                     'times' => 0,
                     'days' => 0,
                 ];
@@ -358,9 +362,12 @@ class TimeRegistryController extends Controller
                 $code = '';
             }
 
+            $days = (int) ($row['days'] ?? 0);
+
             $people[$key]['counts'][$code]++;
+            $people[$key]['ruleDays'][$code] += $days;
             $people[$key]['times']++;
-            $people[$key]['days'] += (int) ($row['days'] ?? 0);
+            $people[$key]['days'] += $days;
 
             if ($people[$key]['unit'] === '') {
                 $people[$key]['unit'] = (string) $row['unit'];
@@ -384,7 +391,10 @@ class TimeRegistryController extends Controller
 
             foreach (array_keys($rules) as $code) {
                 $count = $person['counts'][$code] ?? 0;
+                $days = $person['ruleDays'][$code] ?? 0;
+
                 $cells[] = $count === 0 ? '' : (string) $count;
+                $cells[] = $days === 0 ? '' : (string) $days;
             }
 
             array_push($cells, (string) $person['times'], (string) $person['days']);
@@ -398,7 +408,10 @@ class TimeRegistryController extends Controller
 
             foreach (array_keys($rules) as $code) {
                 $sum = array_sum(array_column(array_column($people, 'counts'), $code));
+                $sumDays = array_sum(array_column(array_column($people, 'ruleDays'), $code));
+
                 $total[] = $sum === 0 ? '' : (string) $sum;
+                $total[] = $sumDays === 0 ? '' : (string) $sumDays;
             }
 
             array_push(
