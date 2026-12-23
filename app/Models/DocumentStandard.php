@@ -66,6 +66,8 @@ class DocumentStandard extends Model
             'repealed_on' => optional($this->repealed_on)->toDateString(),
             'is_official' => $this->is_official,
             'archived_at' => optional($this->archived_at)?->toDateTimeString(),
+            // Цаасан зураглал — журамд нэрлэсэн бүрдлийн схем.
+            'paper' => \App\Support\DocumentStandardPapers::forSlug((string) $this->slug),
         ];
     }
 
