@@ -11,8 +11,11 @@ use Tests\TestCase;
 /**
  * Захирамжийн «хамааралтай» эрх.
  *
- * Бүх түвшинд зөвхөн өөрийн оруулсан мөр — харах ч мөн адил.
- * Бүх захирамжийг үзүүлэхийг хүсвэл «Харах (бүгд)» гэж тохируулна.
+ * «Хамааралтай» = өөрийн НЭР ДЭЭР бүртгэгдсэн захирамж, тушаал, бланк.
+ * Бүртгэлийг хүний нөөцийн мэргэжилтэн оруулдаг тул «хэн оруулсан»
+ * гэдгээр шүүвэл хэнд ч юу ч харагдахгүй болно.
+ *
+ * Бүгдийг үзүүлэхийг хүсвэл «Харах (бүгд)» гэж тохируулна.
  */
 class DecreeOwnScopeTest extends TestCase
 {
@@ -20,20 +23,21 @@ class DecreeOwnScopeTest extends TestCase
 
     private function staff(string $level): User
     {
-        $user = User::factory()->create(['is_admin' => false]);
+        $user = User::factory()->create(['is_admin' => false, 'name' => 'Болд Болдсайхан']);
 
         $this->grantModule($user, 'decrees', $level);
 
         return $user->fresh();
     }
 
-    private function decree(?int $createdBy): Decree
+    private function decree(?string $personName): Decree
     {
         return Decree::create([
             'kind' => 'zahiramj_a',
             'document_number' => (string) random_int(1000, 9999),
             'title' => 'Туршилтын захирамж',
-            'created_by' => $createdBy,
+            'person_name' => $personName,
+            'created_by' => User::factory()->create()->id,
         ]);
     }
 
@@ -46,13 +50,12 @@ class DecreeOwnScopeTest extends TestCase
                 ->where('rows', fn ($rows) => count($rows) === $expected));
     }
 
-    public function test_view_own_only_shows_its_own_rows(): void
+    public function test_view_own_only_shows_rows_in_the_persons_name(): void
     {
         $staff = $this->staff('view_own');
-        $other = User::factory()->create();
 
-        $this->decree($staff->id);
-        $this->decree($other->id);
+        $this->decree('Б.Болдсайхан');
+        $this->decree('Д.Баттуяа');
         $this->decree(null);
 
         $this->assertRowCount($staff, 1);
@@ -60,8 +63,7 @@ class DecreeOwnScopeTest extends TestCase
 
     public function test_plain_view_shows_the_whole_register(): void
     {
-        $other = User::factory()->create();
-        $this->decree($other->id);
+        $this->decree('Д.Баттуяа');
         $this->decree(null);
 
         $this->assertRowCount($this->staff('view'), 2);
@@ -70,10 +72,9 @@ class DecreeOwnScopeTest extends TestCase
     public function test_add_own_only_reaches_its_own_rows(): void
     {
         $staff = $this->staff('add_own');
-        $other = User::factory()->create();
 
-        $mine = $this->decree($staff->id);
-        $theirs = $this->decree($other->id);
+        $mine = $this->decree('Б.Болдсайхан');
+        $theirs = $this->decree('Д.Баттуяа');
 
         $this->assertTrue(\App\Support\ModuleOwnScope::allows($staff, 'decrees', $mine));
         $this->assertFalse(\App\Support\ModuleOwnScope::allows($staff, 'decrees', $theirs));
