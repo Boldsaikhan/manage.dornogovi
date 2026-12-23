@@ -327,7 +327,9 @@ return [
                     ['key' => 'title', 'label' => 'Хэргийн агуулга, гарчиг', 'align' => 'left', 'edit' => 'title'],
                     ['key' => 'retention', 'label' => 'Хадгалах хугацаа — цаас', 'edit' => 'retention'],
                     ['key' => 'retention_digital', 'label' => 'Хадгалах хугацаа — цахим', 'edit' => 'retention_digital'],
-                    ['key' => 'responsible', 'label' => 'Хариуцах албан тушаалтан', 'align' => 'left', 'edit' => 'responsible'],
+                    ['key' => 'responsible', 'label' => 'Хариуцах албан тушаал', 'align' => 'left', 'edit' => 'responsible'],
+                    // Нэрийг утасны жагсаалтаас сонгоно — сонгоход албан тушаал нь өөрөө бичигдэнэ.
+                    ['key' => 'responsible_name', 'label' => 'Овог нэр', 'single_line' => true, 'edit' => 'responsible_name', 'edit_people' => true, 'edit_sync_position' => 'responsible'],
                     ['key' => 'note', 'label' => 'Тайлбар', 'align' => 'left', 'edit' => 'note'],
                 ],
                 'fields' => [
@@ -335,7 +337,8 @@ return [
                     ['name' => 'title', 'label' => 'Хэргийн агуулга, гарчиг', 'type' => 'textarea', 'required' => true],
                     ['name' => 'retention', 'label' => 'Хадгалах хугацаа — цаас', 'type' => 'text'],
                     ['name' => 'retention_digital', 'label' => 'Хадгалах хугацаа — цахим', 'type' => 'text'],
-                    ['name' => 'responsible', 'label' => 'Хариуцах албан тушаалтан', 'type' => 'text'],
+                    ['name' => 'responsible_name', 'label' => 'Хариуцах албан хаагч', 'type' => 'directory_person'],
+                    ['name' => 'responsible', 'label' => 'Хариуцах албан тушаал', 'type' => 'text'],
                     ['name' => 'section', 'label' => 'Бүлэг', 'type' => 'text'],
                     ['name' => 'note', 'label' => 'Тайлбар', 'type' => 'textarea'],
                 ],

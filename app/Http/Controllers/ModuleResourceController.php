@@ -646,7 +646,12 @@ class ModuleResourceController extends Controller
         $row = $config['model']::query()->whereKey($id)->firstOrFail();
         abort_unless(ModuleOwnScope::allows($request->user(), $module, $row), 403);
 
-        $allowed = collect($config['columns'] ?? [])->pluck('edit')->filter()->all();
+        /*
+         * Таб бүр өөр баганатай байж болно — бүх табын баганыг нийлүүлж
+         * шалгана, эс бөгөөс зөвхөн үндсэн табын нүд засагдана.
+         */
+        $columns = $this->allColumns($config);
+        $allowed = collect($columns)->pluck('edit')->filter()->all();
         $name = (string) $request->input('field');
 
         abort_unless(in_array($name, $allowed, true), 422, 'Энэ талбарыг шууд засах боломжгүй.');
@@ -656,10 +661,10 @@ class ModuleResourceController extends Controller
             return $this->updateDayCount($request, $module, $row, $config);
         }
 
-        $field = collect($config['fields'])->firstWhere('name', $name);
+        $field = collect($this->allFields($config))->firstWhere('name', $name);
         abort_unless($field !== null, 404);
 
-        $column = collect($config['columns'] ?? [])->firstWhere('edit', $name) ?? [];
+        $column = collect($columns)->firstWhere('edit', $name) ?? [];
 
         $rules = ['nullable'];
 
@@ -687,7 +692,11 @@ class ModuleResourceController extends Controller
          * тавина, нэрийг арилгахад албан тушаал нь ч арилна.
          */
         if (! empty($column['edit_sync_position'])) {
-            $values['position'] = filled($values[$name])
+            $target = is_string($column['edit_sync_position'])
+                ? $column['edit_sync_position']
+                : 'position';
+
+            $values[$target] = filled($values[$name])
                 ? PhoneDirectoryEntry::positionFor((string) $values[$name])
                 : null;
         }
@@ -697,7 +706,11 @@ class ModuleResourceController extends Controller
          * жагсаалтад бүртгэлтэй байгууллагыг нь шууд тавина.
          */
         if (! empty($column['edit_sync_org'])) {
-            $values['org_name'] = filled($values[$name])
+            $target = is_string($column['edit_sync_org'])
+                ? $column['edit_sync_org']
+                : 'org_name';
+
+            $values[$target] = filled($values[$name])
                 ? PhoneDirectoryEntry::orgFor((string) $values[$name])
                 : null;
         }
@@ -1115,6 +1128,34 @@ class ModuleResourceController extends Controller
         }
 
         return $data;
+    }
+
+    /** Үндсэн болон табын бүх баганыг нэг жагсаалт болгоно. */
+    private function allColumns(array $config): array
+    {
+        $columns = $config['columns'] ?? [];
+
+        foreach ($config['scope_views'] ?? [] as $view) {
+            foreach ($view['columns'] ?? [] as $column) {
+                $columns[] = $column;
+            }
+        }
+
+        return $columns;
+    }
+
+    /** Үндсэн болон табын бүх талбарыг нэг жагсаалт болгоно. */
+    private function allFields(array $config): array
+    {
+        $fields = $config['fields'] ?? [];
+
+        foreach ($config['scope_views'] ?? [] as $view) {
+            foreach ($view['fields'] ?? [] as $field) {
+                $fields[] = $field;
+            }
+        }
+
+        return $fields;
     }
 
     /** Тухайн табд тусгайлан тохируулсан багана/талбарыг хэрэглэнэ. */
