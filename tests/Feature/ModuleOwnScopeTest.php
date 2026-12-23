@@ -276,10 +276,16 @@ class ModuleOwnScopeTest extends TestCase
             ->value('level'));
     }
 
+    /**
+     * Харах (хамааралтай) = өөрийн нэр дээр бүртгэгдсэн захирамж.
+     *
+     * Бүртгэлийг хүний нөөцийн мэргэжилтэн оруулдаг тул «хэн оруулсан»
+     * биш, «хэний нэр дээр бичигдсэн» гэдгээр нь шүүнэ.
+     */
     public function test_user_with_view_own_sees_only_own_decrees(): void
     {
-        $viewer = User::factory()->create();
-        $other = User::factory()->create();
+        $viewer = User::factory()->create(['name' => 'Болд Болдсайхан']);
+        $recorder = User::factory()->create();
         $this->grantModule($viewer, 'decrees', 'view_own');
 
         Decree::query()->create([
@@ -287,14 +293,16 @@ class ModuleOwnScopeTest extends TestCase
             'kind' => 'zahiramj_a',
             'number' => '01',
             'title' => 'Өөрийн захирамж',
-            'created_by' => $viewer->id,
+            'person_name' => 'Б.Болдсайхан',
+            'created_by' => $recorder->id,
         ]);
         Decree::query()->create([
             'category' => 'zahiramj',
             'kind' => 'zahiramj_a',
             'number' => '02',
             'title' => 'Бусдын захирамж',
-            'created_by' => $other->id,
+            'person_name' => 'Д.Баттуяа',
+            'created_by' => $recorder->id,
         ]);
 
         $this->actingAs($viewer)
@@ -307,8 +315,8 @@ class ModuleOwnScopeTest extends TestCase
 
     public function test_edit_own_cannot_update_or_delete_others_decrees(): void
     {
-        $editor = User::factory()->create();
-        $other = User::factory()->create();
+        $editor = User::factory()->create(['name' => 'Болд Болдсайхан']);
+        $recorder = User::factory()->create();
         $this->grantModule($editor, 'decrees', 'edit_own');
 
         $own = Decree::query()->create([
@@ -316,14 +324,16 @@ class ModuleOwnScopeTest extends TestCase
             'kind' => 'zahiramj_a',
             'number' => '01',
             'title' => 'Миний',
-            'created_by' => $editor->id,
+            'person_name' => 'Б.Болдсайхан',
+            'created_by' => $recorder->id,
         ]);
         $foreign = Decree::query()->create([
             'category' => 'zahiramj',
             'kind' => 'zahiramj_a',
             'number' => '02',
             'title' => 'Бусдын',
-            'created_by' => $other->id,
+            'person_name' => 'Д.Баттуяа',
+            'created_by' => $recorder->id,
         ]);
 
         $this->actingAs($editor)
