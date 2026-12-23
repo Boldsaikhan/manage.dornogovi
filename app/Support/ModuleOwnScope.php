@@ -186,26 +186,71 @@ class ModuleOwnScope
         return self::applyNameLikeScope($query, $user, [$column]);
     }
 
+    /**
+     * Шагналын бүртгэлийг тухайн албан хаагчийнхаар шүүнэ.
+     *
+     * Шагналын хүснэгтэд овог, нэр тусдаа баганад байна. Урьд нь нэрийн
+     * ХЭВ МАЯГААР (concat … like) ч гэсэн тааруулдаг байсан тул «Гунаажав
+     * Болдсайхан», «Бархаа Болдсайхан» хоёр нь «Б.Болдсайхан» хэрэглэгчид
+     * хоёулаа харагддаг байв — өөр хүний шагнал.
+     *
+     * Одоо овог, нэр ХОЁУЛАА таарсан байх ёстой. Овог нь зөвхөн эхний
+     * үсгээрээ мэдэгдэж байхад мөрийн овог бүтнээр бичигдсэн бол тэр нь
+     * тухайн хүн мөн эсэхийг батлах боломжгүй тул ХАРУУЛАХГҮЙ.
+     */
     private static function applyAwardPersonScope(Builder $query, User $user): Builder
+    {
+        $rule = self::awardNameRule($user);
+
+        if ($rule === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $inner) use ($rule) {
+            $inner->where(function (Builder $both) use ($rule) {
+                $both->where('given_name', $rule['given']);
+
+                if ($rule['initials'] !== []) {
+                    $both->whereIn('surname', $rule['initials']);
+                } elseif ($rule['surname_prefix'] !== null) {
+                    $both->where('surname', 'like', $rule['surname_prefix']);
+                }
+            });
+
+            // Овог хоосон, нэр нь «Г.Болдсайхан» хэлбэрээр бичигдсэн мөр.
+            $inner->orWhere(function (Builder $short) use ($rule) {
+                $short->where(function (Builder $empty) {
+                    $empty->whereNull('surname')->orWhere('surname', '');
+                })->where('given_name', $rule['short']);
+            });
+        });
+    }
+
+    /**
+     * Хэрэглэгчийн нэрийг шагналын хүснэгтийн багануудтай тулгах дүрэм.
+     *
+     * @return array{given: string, short: string, initials: array<int, string>, surname_prefix: ?string}|null
+     */
+    private static function awardNameRule(User $user): ?array
     {
         [$surname, $given] = PersonName::splitUserName($user);
 
-        return $query->where(function (Builder $inner) use ($surname, $given, $user) {
-            if ($given !== '') {
-                $inner->where('given_name', 'like', '%'.$given.'%');
-            }
+        $given = trim($given);
 
-            if ($surname !== '') {
-                $inner->where(function (Builder $nested) use ($surname) {
-                    $nested->where('surname', 'like', '%'.$surname.'%')
-                        ->orWhere('surname', 'like', mb_substr($surname, 0, 1).'.%');
-                });
-            }
+        if ($given === '') {
+            return null;
+        }
 
-            foreach (PersonName::matchPatterns($user) as $pattern) {
-                $inner->orWhereRaw("concat(coalesce(surname,''), ' ', coalesce(given_name,'')) like ?", ['%'.$pattern.'%']);
-            }
-        });
+        $surname = trim($surname);
+        $bare = rtrim($surname, '.');
+        $isInitial = $bare !== '' && mb_strlen($bare) === 1;
+
+        return [
+            'given' => $given,
+            'short' => PersonName::short($user->name),
+            'initials' => $isInitial ? [$bare, $bare.'.'] : [],
+            'surname_prefix' => (! $isInitial && $surname !== '') ? $surname.'%' : null,
+        ];
     }
 
     private static function applyTaskAssigneeScope(Builder $query, User $user): Builder
@@ -248,23 +293,49 @@ class ModuleOwnScope
     /**
      * @param  array<string, mixed>  $data
      */
+    /**
+     * Нэг мөр тухайн хэрэглэгчийнх мөн эсэх — applyAwardPersonScope-той
+     * яг ижил дүрэм.
+     */
     private static function awardDataMatchesUser(User $user, array $data): bool
     {
-        [$surname, $given] = PersonName::splitUserName($user);
-        $rowGiven = trim((string) ($data['given_name'] ?? ''));
-        $rowSurname = trim((string) ($data['surname'] ?? ''));
+        $rule = self::awardNameRule($user);
 
-        if ($given !== '' && $rowGiven !== '' && ! str_contains(mb_strtolower($rowGiven), mb_strtolower($given))) {
+        if ($rule === null) {
             return false;
         }
 
-        if ($surname !== '' && $rowSurname !== '') {
-            $shortSurname = mb_substr($surname, 0, 1);
+        $rowGiven = trim((string) ($data['given_name'] ?? ''));
+        $rowSurname = trim((string) ($data['surname'] ?? ''));
 
-            return str_contains(mb_strtolower($rowSurname), mb_strtolower($surname))
-                || str_starts_with(mb_strtolower($rowSurname), mb_strtolower($shortSurname));
+        $same = fn (string $a, string $b) => mb_strtolower($a) === mb_strtolower($b);
+
+        // Овоггүй мөр: нэр нь бүтэн богино хэлбэрээр бичигдсэн байж болно.
+        if ($rowSurname === '') {
+            return $same($rowGiven, $rule['short']);
         }
 
-        return $given !== '' && $rowGiven !== '';
+        if (! $same($rowGiven, $rule['given'])) {
+            return false;
+        }
+
+        if ($rule['initials'] !== []) {
+            foreach ($rule['initials'] as $initial) {
+                if ($same($rowSurname, $initial)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if ($rule['surname_prefix'] === null) {
+            return false;
+        }
+
+        return str_starts_with(
+            mb_strtolower($rowSurname),
+            mb_strtolower(rtrim($rule['surname_prefix'], '%')),
+        );
     }
 }
