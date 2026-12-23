@@ -584,9 +584,29 @@ const inlineOptions = (key) => Object.entries(inlineFor(key)?.options ?? {});
 /** Засах нүдэнд харуулах түүхий утга (орчуулагдсан шошго биш). */
 const editValue = (row, key) => row.edit_values?.[key] ?? '';
 
-const canEditInline = computed(() => props.canManage && editMode.value);
+/*
+ * Мөр бүр өөрийн засах товчтой.
+ *
+ * Товч дарсан мөр нь засагдана — бусад мөр нь уншихад тайван
+ * хэвээр үлдэнэ. Толгойн харандаа бүх мөрийг нэгэн зэрэг нээнэ.
+ */
+const editingRows = ref([]);
 
-const isInlineCell = (key) => canEditInline.value && !! inlineFor(key);
+const rowEditing = (row) => props.canManage && (editMode.value || editingRows.value.includes(row.id));
+
+const toggleRowEdit = (row) => {
+    const at = editingRows.value.indexOf(row.id);
+
+    if (at === -1) {
+        editingRows.value = [...editingRows.value, row.id];
+
+        return;
+    }
+
+    editingRows.value = editingRows.value.filter((id) => id !== row.id);
+};
+
+const isInlineCell = (row, key) => rowEditing(row) && !! inlineFor(key);
 
 const saveInline = (row, key, value) => {
     const field = inlineFor(key)?.field;
@@ -901,8 +921,8 @@ const destroyRow = (id) => {
                         type="button"
                         class="ui-icon-btn"
                         :class="editMode ? 'bg-brand-navy-600 text-white' : ''"
-                        :title="editMode ? 'Засах горимыг хаах' : 'Засах, устгах товчийг идэвхжүүлэх'"
-                        :aria-label="editMode ? 'Засах горимыг хаах' : 'Засах'"
+                        :title="editMode ? 'Бүх мөрийн засварыг хаах' : 'Бүх мөрийг нэг дор засах'"
+                        :aria-label="editMode ? 'Бүх мөрийн засварыг хаах' : 'Бүх мөрийг засах'"
                         @click="editMode = ! editMode"
                     >
                         <svg v-if="editMode" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1101,7 +1121,7 @@ const destroyRow = (id) => {
                                 ]"
                             >
                                 <!-- Эх сурвалжийн холбоос — зөвхөн icon. -->
-                                <template v-if="col.type === 'link' && ! (canEditInline && col.edit)">
+                                <template v-if="col.type === 'link' && ! (rowEditing(row) && col.edit)">
                                     <a
                                         v-if="row[col.key]"
                                         :href="row[col.key]"
@@ -1149,10 +1169,10 @@ const destroyRow = (id) => {
                                         </svg>
                                         <span v-if="! col.icon_only" class="ui-clamp-2">{{ row.file_name || row[col.key] }}</span>
                                     </a>
-                                    <span v-else-if="! (col.upload && canEditInline)" class="text-slate-400">—</span>
+                                    <span v-else-if="! (col.upload && rowEditing(row))" class="text-slate-400">—</span>
 
                                     <!-- Засах горимд мөр дээрээ файл хавсаргана. -->
-                                    <span v-if="col.upload && canEditInline" class="mt-1 flex items-center gap-1">
+                                    <span v-if="col.upload && rowEditing(row)" class="mt-1 flex items-center gap-1">
                                         <button
                                             type="button"
                                             class="ui-icon-btn"
@@ -1194,7 +1214,7 @@ const destroyRow = (id) => {
                                         </button>
                                     </span>
                                 </template>
-                                <template v-else-if="isInlineCell(col.key)">
+                                <template v-else-if="isInlineCell(row, col.key)">
                                     <select
                                         v-if="inlineFor(col.key).type === 'select'"
                                         class="ui-input !py-1 !text-xs"
@@ -1241,7 +1261,23 @@ const destroyRow = (id) => {
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M7 8V4h10v4M7 18H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 15h10v5H7z" />
                                         </svg>
                                     </a>
-                                    <template v-if="canManage && editMode">
+                                    <button
+                                        v-if="canManage"
+                                        type="button"
+                                        class="ui-icon-btn"
+                                        :class="rowEditing(row) ? 'bg-brand-navy-600 text-white' : ''"
+                                        :title="rowEditing(row) ? 'Энэ мөрийн засварыг хаах' : 'Энэ мөрийг засах'"
+                                        :aria-label="rowEditing(row) ? 'Засварыг хаах' : 'Засах'"
+                                        @click="toggleRowEdit(row)"
+                                    >
+                                        <svg v-if="rowEditing(row)" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                        <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 20h4l10-10a2.1 2.1 0 1 0-3-3L5 17v3z" />
+                                        </svg>
+                                    </button>
+                                    <template v-if="rowEditing(row)">
                                         <button
                                             type="button"
                                             class="ui-icon-btn ui-icon-btn--danger"

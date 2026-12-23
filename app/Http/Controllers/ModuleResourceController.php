@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -846,7 +847,23 @@ class ModuleResourceController extends Controller
      */
     private function storeBlankRow(Request $request, string $module, array $config): RedirectResponse
     {
+        $config = $this->applyActiveScopeView($request, $config);
+
         $data = $this->applyScopeToData($request, $config, $config['defaults'] ?? []);
+
+        /*
+         * Хоосон утга хүлээж авдаггүй багана руу хоосон тэмдэгт тавина.
+         *
+         * «Гарчиг» гэх мэт багана NULL байж чадахгүй тул хоосон мөр
+         * нэмэхэд алдаа заадаг байв. Хоосноор үүсгээд, нүдэн дээр нь
+         * бөглөнө. NULL зөвшөөрдөг баганыг хөндөхгүй.
+         */
+        foreach ($this->requiredBlankValues($config) as $name => $value) {
+            if (! array_key_exists($name, $data)) {
+                $data[$name] = $value;
+            }
+        }
+
         $data = $this->applyCreateHooks($request, $config, $data);
 
         ModuleOwnScope::assertCanCreate($request->user(), $module, $data);
@@ -1128,6 +1145,39 @@ class ModuleResourceController extends Controller
         }
 
         return $data;
+    }
+
+    /**
+     * NULL зөвшөөрдөггүй, анхны утгагүй багануудад тавих хоосон утга.
+     *
+     * @return array<string, string|int>
+     */
+    private function requiredBlankValues(array $config): array
+    {
+        $model = new $config['model'];
+
+        $columns = collect(Schema::connection($model->getConnectionName())
+            ->getColumns($model->getTable()))
+            ->keyBy('name');
+
+        $out = [];
+
+        foreach ($this->allFields($config) as $field) {
+            $name = (string) ($field['name'] ?? '');
+            $column = $columns[$name] ?? null;
+
+            if ($name === '' || $column === null) {
+                continue;
+            }
+
+            if (($column['nullable'] ?? true) || ($column['default'] ?? null) !== null) {
+                continue;
+            }
+
+            $out[$name] = ($field['type'] ?? 'text') === 'number' ? 0 : '';
+        }
+
+        return $out;
     }
 
     /** Үндсэн болон табын бүх баганыг нэг жагсаалт болгоно. */
