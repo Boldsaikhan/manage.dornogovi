@@ -2179,3 +2179,64 @@
     pointer-events: none;
     z-index: -1;
 }
+
+/* ── Бичиг хэргийн стандартын цаасан зураглал ──
+ *
+ * Стандартыг бичвэрээр биш, А4/А5 цаасан дээр харуулна. Цаасны харьцаа
+ * нь ISO 216 — А5 нь А4-ээс бодитоор жижиг. Захын тасархай хүрээ нь
+ * «энд зах бий» гэдгийг л заана: 214 дүгээр тогтоол миллиметрийг
+ * заагаагүй тул тоо бичихгүй.
+ */
+.ui-paper {
+    @apply rounded-sm border border-slate-300 bg-white shadow-sm;
+    @apply dark:border-slate-600 dark:bg-slate-100;
+}
+
+.ui-paper__margin {
+    @apply pointer-events-none absolute inset-[7%] rounded-[2px] border border-dashed border-slate-300;
+}
+
+.ui-paper__band {
+    @apply flex flex-col gap-1 rounded-sm px-1.5 py-1;
+}
+
+.ui-paper__band--head {
+    @apply bg-brand-navy-50/80;
+}
+
+.ui-paper__band--meta {
+    @apply self-end bg-brand-orange-50 text-right;
+}
+
+.ui-paper__band--body {
+    @apply bg-slate-50;
+}
+
+.ui-paper__band--sign {
+    @apply self-end bg-brand-navy-50/80 text-right;
+}
+
+.ui-paper__band--review {
+    @apply self-start bg-slate-100;
+}
+
+.ui-paper__band--foot {
+    @apply bg-slate-50;
+}
+
+.ui-paper__zone {
+    @apply flex items-start gap-1 text-[8px] leading-tight text-slate-700;
+}
+
+.ui-paper__chip {
+    @apply inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full;
+    @apply bg-brand-orange-500 text-[8px] font-semibold text-white;
+}
+
+.ui-paper__chip--lg {
+    @apply h-6 w-6 text-xs;
+}
+
+.ui-paper__size {
+    @apply absolute bottom-0.5 right-1 text-[7px] tabular-nums text-slate-400;
+}

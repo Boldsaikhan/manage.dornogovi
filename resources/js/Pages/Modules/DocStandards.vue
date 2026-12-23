@@ -4,6 +4,7 @@ import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import YmdDateInput from '@/Components/YmdDateInput.vue';
+import StandardPaper from '@/Components/DocStandards/StandardPaper.vue';
 
 const props = defineProps({
     formats: { type: Array, default: () => [] },
@@ -199,7 +200,8 @@ const submit = () => {
                 </div>
             </form>
 
-            <div class="grid gap-3 md:grid-cols-2">
+            <!-- Стандарт бүрийг А4/А5 цаасан дээр зураглаж харуулна -->
+            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 <Link
                     v-for="row in standards"
                     :key="row.id"
@@ -217,8 +219,15 @@ const submit = () => {
                         <span v-if="row.archived_at" class="text-[11px] text-slate-400">архив</span>
                     </div>
                     <h2 class="mt-2 text-base font-semibold text-slate-800">{{ row.title }}</h2>
-                    <p class="mt-1 text-sm text-slate-500">{{ row.summary }}</p>
-                    <p class="mt-2 text-xs text-slate-400">
+
+                    <div class="mt-3 flex justify-center">
+                        <StandardPaper v-if="row.paper" :paper="row.paper" size="sm" />
+                        <p v-else class="ui-paper flex items-center justify-center p-4 text-center text-[11px] text-slate-400" style="width: 97px; height: 137px">
+                            Зураглал тогтоогоогүй
+                        </p>
+                    </div>
+
+                    <p class="mt-3 text-xs text-slate-400">
                         {{ row.category_label }} · {{ row.source_number }}
                         <span v-if="row.effective_on"> · хүчинтэй {{ row.effective_on }}</span>
                         <span v-if="row.repealed_on"> · хүчингүй {{ row.repealed_on }}</span>

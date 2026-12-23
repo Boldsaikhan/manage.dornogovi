@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import StandardVisual from '@/Components/DocStandards/StandardVisual.vue';
+import StandardPaper from '@/Components/DocStandards/StandardPaper.vue';
 import YmdDateInput from '@/Components/YmdDateInput.vue';
 
 const props = defineProps({
@@ -106,6 +107,11 @@ const runCheck = async () => {
                     {{ standard.source_title || 'Эх сурвалж' }}
                 </a>
             </header>
+
+            <section v-if="standard.paper" class="ui-card-pad space-y-4">
+                <h3 class="ui-subtitle">Цаасан дээрх зураглал</h3>
+                <StandardPaper :paper="standard.paper" with-legend />
+            </section>
 
             <StandardVisual :visual="standard.visual" />
 
