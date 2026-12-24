@@ -126,8 +126,12 @@ return [
             'route' => 'archives.index',
             'group' => 'documents',
             'icon' => 'archive',
-            // Хамааралтай = өөрийн оруулсан архивын баримт.
-            'own_scope' => 'created_by',
+            /*
+             * Хамааралтай = тухайн албан хаагчийн хариуцах хадгаламжийн
+             * нэгж, эсвэл өөрийнх нь нэмсэн мөр. Бүгдийг үзүүлэхийг
+             * хүсвэл «Харах (бүгд)» гэж тохируулна.
+             */
+            'own_scope' => 'archive_responsible',
             'own_levels' => ['view_own', 'edit_own', 'manage_own'],
         ],
         [

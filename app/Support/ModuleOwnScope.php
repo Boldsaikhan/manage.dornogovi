@@ -103,6 +103,7 @@ class ModuleOwnScope
             'public_read_own_write' => self::applyPublicReadOwnWrite($builder, $user, $moduleKey),
             'lead_user_id' => $builder->where('lead_user_id', $user->id),
             'person_name' => self::applyPersonNameScope($builder, $user, 'person_name'),
+            'archive_responsible' => self::applyArchiveScope($builder, $user),
             'award_person' => self::applyAwardPersonScope($builder, $user),
             'task_assignee' => self::applyTaskAssigneeScope($builder, $user),
             default => $builder,
@@ -117,6 +118,8 @@ class ModuleOwnScope
             'public_read_own_write' => self::allowsPublicReadOwnWrite($user, $moduleKey, $record),
             'lead_user_id' => (int) $record->lead_user_id === (int) $user->id,
             'person_name' => PersonName::matchesUser($user, $record->person_name ?? null),
+            'archive_responsible' => PersonName::matchesUser($user, $record->responsible_name ?? null)
+                || ((int) ($record->created_by ?? 0) === (int) $user->id),
             'award_person' => $record instanceof Award && self::awardMatchesUser($user, $record),
             'task_assignee' => PersonName::matchesUser($user, $record->responsible ?? null)
                 || PersonName::matchesUser($user, $record->collaborator ?? null),
@@ -179,6 +182,32 @@ class ModuleOwnScope
         }
 
         return (int) ($record->created_by ?? 0) === (int) $user->id;
+    }
+
+    /**
+     * Архив — хариуцах албан хаагчийн нэр, эсвэл өөрийн нэмсэн мөр.
+     *
+     * Хадгаламжийн нэгжийг хүний нөөцийн ажилтан нэг дор оруулдаг тул
+     * «хэн оруулсан» гэдгээр шүүвэл бусдад хоосон харагдана. Хэргийн
+     * жагсаалтад хариуцагчийн нэр бичигддэг — түүгээр нь холбоно.
+     */
+    private static function applyArchiveScope(Builder $query, User $user): Builder
+    {
+        $patterns = PersonName::matchPatterns($user);
+
+        return $query->where(function (Builder $inner) use ($patterns, $user): void {
+            $inner->where('created_by', $user->id);
+
+            foreach ($patterns as $pattern) {
+                $inner->orWhere('responsible_name', 'like', '%'.$pattern.'%');
+
+                $compact = preg_replace('/\s+/u', '', $pattern) ?? '';
+
+                if ($compact !== '' && $compact !== $pattern) {
+                    $inner->orWhereRaw("REPLACE(responsible_name, ' ', '') like ?", ['%'.$compact.'%']);
+                }
+            }
+        });
     }
 
     private static function applyPersonNameScope(Builder $query, User $user, string $column): Builder
