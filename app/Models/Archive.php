@@ -14,6 +14,13 @@ class Archive extends Model
         'category', 'year', 'file_path', 'description', 'created_by',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'archive_due' => 'date',
+        ];
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
