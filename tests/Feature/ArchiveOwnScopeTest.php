@@ -3,48 +3,86 @@
 namespace Tests\Feature;
 
 use App\Models\Archive;
+use App\Models\PhoneDirectoryEntry;
 use App\Models\User;
-use App\Support\ModuleAccess;
-use App\Support\ModuleOwnScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
+/**
+ * Архивын «хамааралтай» эрх — хариуцагчийн нэрээр нь холбоно.
+ */
 class ArchiveOwnScopeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_archive_offers_the_three_scoped_levels(): void
+    private function viewer(): User
     {
-        $module = ModuleAccess::find('archives');
+        $user = User::factory()->create(['name' => 'Н.Түмэннаст']);
 
-        $this->assertSame('created_by', $module['own_scope']);
-        $this->assertSame(['view_own', 'edit_own', 'manage_own'], $module['own_levels']);
+        PhoneDirectoryEntry::create([
+            'org_name' => 'Аймгийн Засаг даргын Тамгын газар',
+            'person_name' => 'Н.Түмэннаст',
+            'position' => 'Ерөнхий нягтлан бодогч',
+        ]);
+
+        $this->grantModule($user, 'archives', 'view_own');
+
+        return $user;
     }
 
-    public function test_scoped_user_sees_only_their_own_archive_rows(): void
+    /** @return list<string> */
+    private function titles(User $user): array
     {
-        $mine = User::factory()->create(['is_admin' => false]);
-        $this->grantModule($mine, 'archives', 'manage_own');
-        $other = User::factory()->create();
+        $titles = [];
 
-        $a = Archive::create(['title' => 'Минийх', 'created_by' => $mine->id]);
-        $b = Archive::create(['title' => 'Бусдынх', 'created_by' => $other->id]);
+        $this->actingAs($user)
+            ->get(route('archives.index', ['scope' => 'hhnj']))
+            ->assertOk()
+            ->assertInertia(function (AssertableInertia $page) use (&$titles) {
+                $titles = collect($page->toArray()['props']['rows'])->pluck('title')->all();
+            });
 
-        $rows = ModuleOwnScope::apply(Archive::query(), $mine, 'archives')->pluck('title')->all();
-
-        $this->assertSame(['Минийх'], $rows);
-        $this->assertTrue(ModuleOwnScope::allows($mine, 'archives', $a));
-        $this->assertFalse(ModuleOwnScope::allows($mine, 'archives', $b));
+        return $titles;
     }
 
-    public function test_full_level_still_sees_every_row(): void
+    public function test_хариуцах_хадгаламжийн_нэгж_харагдана(): void
     {
-        $user = User::factory()->create(['is_admin' => false]);
-        $this->grantModule($user, 'archives', 'manage');
+        Archive::create(['scope' => 'hhnj', 'title' => 'Өөрийн хэрэг', 'responsible_name' => 'Н.Түмэннаст']);
+        Archive::create(['scope' => 'hhnj', 'title' => 'Бусдын хэрэг', 'responsible_name' => 'Б.Одгэрэл']);
 
-        Archive::create(['title' => 'Нэг', 'created_by' => $user->id]);
-        Archive::create(['title' => 'Хоёр', 'created_by' => User::factory()->create()->id]);
+        $this->assertSame(['Өөрийн хэрэг'], $this->titles($this->viewer()));
+    }
 
-        $this->assertCount(2, ModuleOwnScope::apply(Archive::query(), $user, 'archives')->get());
+    public function test_хоёр_хүний_нэр_бичигдсэн_мөр_хоёуланд_нь_харагдана(): void
+    {
+        Archive::create([
+            'scope' => 'hhnj',
+            'title' => 'Хамтын хэрэг',
+            'responsible_name' => 'Н.Түмэннаст, Б.Одгэрэл',
+        ]);
+
+        $this->assertSame(['Хамтын хэрэг'], $this->titles($this->viewer()));
+    }
+
+    public function test_өөрийн_нэмсэн_мөр_ч_харагдана(): void
+    {
+        $user = $this->viewer();
+
+        Archive::create(['scope' => 'hhnj', 'title' => 'Өөрөө нэмсэн', 'created_by' => $user->id]);
+        Archive::create(['scope' => 'hhnj', 'title' => 'Хариуцагчгүй']);
+
+        $this->assertSame(['Өөрөө нэмсэн'], $this->titles($user));
+    }
+
+    public function test_бүгд_эрхтэй_хүнд_бүгд_харагдана(): void
+    {
+        Archive::create(['scope' => 'hhnj', 'title' => 'Нэг', 'responsible_name' => 'Б.Одгэрэл']);
+        Archive::create(['scope' => 'hhnj', 'title' => 'Хоёр', 'responsible_name' => 'Н.Түмэннаст']);
+
+        $user = User::factory()->create(['name' => 'Н.Түмэннаст']);
+        $this->grantModule($user, 'archives', 'view');
+
+        $this->assertSame(['Хоёр', 'Нэг'], $this->titles($user));
     }
 }
