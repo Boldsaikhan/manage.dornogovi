@@ -48,6 +48,8 @@ class HandleInertiaRequests extends Middleware
                 'info' => fn () => $request->session()->get('info'),
                 'warning' => fn () => $request->session()->get('warning'),
                 'error' => fn () => $request->session()->get('error'),
+                // Хоосон мөр нэмэхэд тэр мөрөө шууд засах горимд нээнэ.
+                'new_row' => fn () => $request->session()->get('new_row'),
                 // Сан нээгдмэгц тухайн систем рүү үргэлжлүүлнэ.
                 'launch_after_unlock' => fn () => $request->session()->get('launch_after_unlock'),
             ],

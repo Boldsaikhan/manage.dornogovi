@@ -530,11 +530,6 @@ const openForm = () => {
     showForm.value = true;
 };
 
-/*
- * «Засах» горим — идэвхжүүлэх хүртэл засах, устгах товч харагдахгүй.
- * Ингэснээр өдөр тутмын харалт дээр санамсаргүй дарахаас сэргийлнэ.
- */
-const editMode = ref(false);
 
 /*
  * Мөр дээрээ файл хавсаргах — хоосон мөр нэмдэг бүртгэлд «Шинэ нэмэх»
@@ -592,7 +587,7 @@ const editValue = (row, key) => row.edit_values?.[key] ?? '';
  */
 const editingRows = ref([]);
 
-const rowEditing = (row) => props.canManage && (editMode.value || editingRows.value.includes(row.id));
+const rowEditing = (row) => props.canManage && editingRows.value.includes(row.id);
 
 const toggleRowEdit = (row) => {
     const at = editingRows.value.indexOf(row.id);
@@ -639,9 +634,15 @@ const addBlankRow = () => {
         { blank: true, [props.scopeField || 'scope']: props.activeScope },
         {
             preserveScroll: true,
-            onSuccess: () => {
-                editMode.value = true;
+            onSuccess: (page) => {
                 clearFilters();
+
+                // Шинэ мөр нь шууд засагдах горимд нээгдэнэ.
+                const id = page?.props?.flash?.new_row;
+
+                if (id) {
+                    editingRows.value = [...editingRows.value, id];
+                }
             },
             onFinish: () => (addingRow.value = false),
         },
@@ -915,23 +916,6 @@ const destroyRow = (id) => {
                             </button>
                         </div>
                     </div>
-
-                    <button
-                        v-if="canManage"
-                        type="button"
-                        class="ui-icon-btn"
-                        :class="editMode ? 'bg-brand-navy-600 text-white' : ''"
-                        :title="editMode ? 'Бүх мөрийн засварыг хаах' : 'Бүх мөрийг нэг дор засах'"
-                        :aria-label="editMode ? 'Бүх мөрийн засварыг хаах' : 'Бүх мөрийг засах'"
-                        @click="editMode = ! editMode"
-                    >
-                        <svg v-if="editMode" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path d="m5 13 4 4L19 7" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 20h4l10-10a2.1 2.1 0 1 0-3-3L5 17v3z" />
-                        </svg>
-                    </button>
 
                     <button
                         v-if="canAddBlankRow"

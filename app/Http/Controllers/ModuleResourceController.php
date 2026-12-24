@@ -872,7 +872,9 @@ class ModuleResourceController extends Controller
 
         $this->log($module, $row, 'created', $config, summary: 'Хоосон мөр нэмэв.');
 
-        return back()->with('success', 'Мөр нэмлээ. Нүд бүр дээр нь дарж бөглөнө үү.');
+        return back()
+            ->with('success', 'Мөр нэмлээ. Нүд бүр дээр нь дарж бөглөнө үү.')
+            ->with('new_row', $row->getKey());
     }
 
     /**
