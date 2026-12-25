@@ -6,10 +6,12 @@ import Modal from '@/Components/Modal.vue';
 import InputError from '@/Components/InputError.vue';
 import AssignmentSheetForm from '@/Components/AssignmentSheetForm.vue';
 import CaseCatalogPicker from '@/Components/CaseCatalogPicker.vue';
+import PeriodRangeCell from '@/Components/PeriodRangeCell.vue';
 import SheetCell from '@/Components/SheetCell.vue';
 import TableScrollViewport from '@/Components/TableScrollViewport.vue';
 import YmdDateInput from '@/Components/YmdDateInput.vue';
 import { cellMatchesFilter, EMPTY_FILTER_HINT, EMPTY_FILTER_PLACEHOLDER } from '@/utils/columnFilter';
+import { formatYmdDisplay } from '@/utils/ymdDate';
 
 const props = defineProps({
     module: String,
@@ -528,6 +530,8 @@ const resetFormDefaults = () => {
 
 const openForm = () => {
     resetFormDefaults();
+    // Он цагийн хязгаарын хуанлиуд ч хоосорно.
+    Object.values(periodParts).forEach((part) => { part.start = ''; part.end = ''; });
     showForm.value = true;
 };
 
@@ -637,6 +641,33 @@ const pickCatalog = (entry) => {
     }
 
     saveInline(target.row, target.key, entry.value);
+};
+
+/*
+ * Цонхны «Он цагийн хязгаар» — эхлэх, дуусах огноог тусад нь барина.
+ * Хоёулангийнх нь утгыг нэг мөр болгож талбарт бичнэ.
+ */
+const periodParts = reactive({});
+
+const ensurePeriodParts = () => {
+    props.fields
+        .filter((field) => field.type === 'period_range')
+        .forEach((field) => {
+            if (! periodParts[field.name]) {
+                periodParts[field.name] = { start: '', end: '' };
+            }
+        });
+};
+
+ensurePeriodParts();
+watch(() => props.fields, ensurePeriodParts, { deep: true });
+
+const syncPeriod = (name) => {
+    const parts = periodParts[name] ?? { start: '', end: '' };
+    const start = formatYmdDisplay(parts.start);
+    const end = formatYmdDisplay(parts.end);
+
+    form[name] = start && end ? `${start} — ${end}` : (start || end || '');
 };
 
 /** Нэгжийн индексийн сонголт: [{ value, label, hint }] */
@@ -1250,6 +1281,12 @@ const destroyRow = (id) => {
                                             {{ label }}
                                         </option>
                                     </select>
+                                    <PeriodRangeCell
+                                        v-else-if="inlineFor(col.key).period_range"
+                                        :model-value="editValue(row, col.key)"
+                                        empty-label="—"
+                                        @commit="(v) => saveInline(row, col.key, v)"
+                                    />
                                     <SheetCell
                                         v-else-if="inlineFor(col.key).index_unit"
                                         :model-value="editValue(row, col.key)"
@@ -1697,6 +1734,11 @@ const destroyRow = (id) => {
                                 {{ unit.value }} — {{ unit.hint }}
                             </option>
                         </select>
+                        <div v-else-if="field.type === 'period_range'" class="flex flex-wrap items-center gap-2">
+                            <YmdDateInput v-model="periodParts[field.name].start" @commit="() => syncPeriod(field.name)" />
+                            <span class="text-sm font-semibold text-slate-400">—</span>
+                            <YmdDateInput v-model="periodParts[field.name].end" @commit="() => syncPeriod(field.name)" />
+                        </div>
                         <textarea
                             v-else-if="field.type === 'textarea'"
                             v-model="form[field.name]"
