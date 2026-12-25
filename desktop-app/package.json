@@ -1,14 +1,15 @@
 {
     "name": "manage-dornogovi-desktop",
     "productName": "Manage Dornogovi",
-    "version": "1.6.6",
+    "version": "1.6.8",
     "description": "Дорноговь аймгийн дотоод систем — Windows ширээний програм. Холбосон системүүд рүү автоматаар нэвтэрнэ.",
     "author": "Дорноговь аймгийн ЗДТГ",
     "main": "src/main.js",
     "private": true,
     "scripts": {
         "start": "electron .",
-        "dist": "electron-builder --win --x64"
+        "dist": "electron-builder --win --x64",
+        "release": "node scripts/release.js"
     },
     "devDependencies": {
         "electron": "^33.0.0",

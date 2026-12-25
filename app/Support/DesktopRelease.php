@@ -70,11 +70,21 @@ class DesktopRelease
          * Кодтой хамт ирсэн суулгацыг түгээж байгаа бол хувилбарыг нь
          * build-ийн бичсэн version.json-оос шууд авна.
          */
-        if (DesktopAppController::servingBundled()) {
-            $bundled = DesktopAppController::bundledVersion();
+        $sha256 = '';
+        $builtAt = '';
 
-            if ($bundled !== '') {
-                $release['version'] = $bundled;
+        if (DesktopAppController::servingBundled()) {
+            $bundled = DesktopAppController::bundledManifest();
+
+            if ($bundled['version'] !== '') {
+                $release['version'] = $bundled['version'];
+                $sha256 = $bundled['sha256'];
+                $builtAt = $bundled['built_at'];
+
+                // Админ тэмдэглэл бичээгүй бол build-ийнхийг харуулна.
+                if ($release['notes'] === '' && $bundled['notes'] !== '') {
+                    $release['notes'] = $bundled['notes'];
+                }
             }
         }
 
@@ -83,6 +93,9 @@ class DesktopRelease
             'url' => route('desktop.download'),
             'size' => $status['size'],
             'available' => $status['available'],
+            // Татсан файл бүтэн эсэхийг програм өөрөө шалгана.
+            'sha256' => $sha256,
+            'built_at' => $builtAt,
         ];
     }
 }
