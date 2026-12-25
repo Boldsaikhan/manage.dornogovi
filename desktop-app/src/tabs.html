@@ -5,12 +5,15 @@
     <title>Табууд</title>
     <style>
         :root {
+            --navy-500: #2563b8;
             --navy-600: #1c55a5;
             --navy-700: #164789;
             --navy-800: #153b70;
-            --navy-900: #15335d;
-            --navy-300: #93b9e0;
+            --navy-900: #0f2a52;
+            --navy-300: #9dc0e4;
+            --navy-200: #c3daf1;
             --navy-100: #e4eef8;
+            --orange: #f59e42;
         }
 
         * { box-sizing: border-box; }
@@ -24,9 +27,7 @@
         body {
             display: flex;
             flex-direction: column;
-            gap: 0;
-            padding: 0;
-            background: linear-gradient(180deg, var(--navy-700) 0%, var(--navy-800) 100%);
+            background: linear-gradient(160deg, var(--navy-700) 0%, var(--navy-800) 55%, var(--navy-900) 100%);
             font: 13px/1.2 "Segoe UI", system-ui, sans-serif;
             color: #fff;
             user-select: none;
@@ -34,101 +35,63 @@
             -webkit-app-region: drag;
         }
 
-        .row {
+        /* Дээд ирмэгийн нарийн гэрэл — гүн мэдрэгдүүлнэ. */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0 0 auto;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .28), transparent);
+            pointer-events: none;
+        }
+
+        button, .tab, .brand, .address { -webkit-app-region: no-drag; }
+
+        /* ───────── Дээд мөр: лого, табууд, хувилбар ───────── */
+
+        .row--tabs {
             display: flex;
             align-items: center;
             gap: 8px;
-            width: 100%;
-        }
-
-        .row--tabs {
-            height: 44px;
-            padding: 0 10px;
+            height: 42px;
+            padding: 0 10px 0 8px;
             /* Баруун талд Windows-ийн багасгах/хаах товчнууд. */
             padding-right: 146px;
         }
 
-        .row--address {
-            height: 30px;
-            padding: 0 10px 5px;
-            -webkit-app-region: no-drag;
-        }
-
-        .address {
-            flex: 1;
-            min-width: 0;
-            height: 25px;
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            padding: 0 10px;
-            border-radius: 7px;
-            background: rgba(255, 255, 255, .12);
-            color: var(--navy-100);
-            font-size: 11.5px;
-            cursor: default;
-        }
-
-        .address .scheme { opacity: .6; }
-
-        .address .path {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            user-select: text;
-        }
-
-        .address .copy {
+        .brand {
             flex: none;
-            margin-left: auto;
-            padding: 2px 8px;
-            border: 0;
-            border-radius: 5px;
-            background: transparent;
-            color: var(--navy-300);
-            font-size: 10.5px;
-            cursor: pointer;
-        }
-
-        .address .copy:hover { background: rgba(255, 255, 255, .18); color: #fff; }
-
-        button, .tab { -webkit-app-region: no-drag; }
-
-        .nav {
             display: flex;
             align-items: center;
-            gap: 2px;
-        }
-
-        .nav button {
-            width: 28px;
-            height: 28px;
-            display: grid;
-            place-items: center;
+            gap: 8px;
+            height: 30px;
+            padding: 0 11px 0 7px;
             border: 0;
-            border-radius: 8px;
-            background: transparent;
-            color: var(--navy-300);
-            font-size: 15px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, .09);
+            color: var(--navy-100);
+            font: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: .01em;
             cursor: pointer;
-            transition: background .15s, color .15s;
+            transition: background .16s, box-shadow .16s, transform .16s;
         }
 
-        .nav button:hover:not(:disabled) {
-            background: rgba(255, 255, 255, .14);
+        .brand:hover {
+            background: rgba(255, 255, 255, .2);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
             color: #fff;
         }
 
-        .nav button:disabled { opacity: .3; cursor: default; }
+        .brand:active { transform: scale(.97); }
 
-        .nav svg {
-            width: 17px;
-            height: 17px;
-            fill: none;
-            stroke: currentColor;
-            stroke-width: 2;
-            stroke-linecap: round;
-            stroke-linejoin: round;
+        .brand img {
+            width: 20px;
+            height: 20px;
+            object-fit: contain;
+            /* Хөх дэвсгэр дээр тод харагдуулна. */
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35));
         }
 
         #tabs {
@@ -137,6 +100,7 @@
             gap: 4px;
             overflow: hidden;
             flex: 1;
+            min-width: 0;
         }
 
         .tab {
@@ -144,24 +108,27 @@
             align-items: center;
             gap: 8px;
             min-width: 0;
-            max-width: 230px;
+            max-width: 240px;
             flex: 0 1 auto;
             height: 30px;
-            padding: 0 6px 0 12px;
+            padding: 0 6px 0 11px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, .08);
-            color: var(--navy-100);
+            background: rgba(255, 255, 255, .07);
+            color: var(--navy-200);
             cursor: pointer;
-            transition: background .15s, color .15s;
+            transition: background .16s, color .16s;
         }
 
-        .tab:hover { background: rgba(255, 255, 255, .18); }
+        .tab:hover {
+            background: rgba(255, 255, 255, .17);
+            color: #fff;
+        }
 
         .tab.active {
             background: #fff;
             color: var(--navy-800);
             font-weight: 600;
-            box-shadow: 0 1px 6px rgba(0, 0, 0, .18);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, .24);
         }
 
         .tab .label {
@@ -182,12 +149,13 @@
             color: inherit;
             font-size: 14px;
             line-height: 1;
-            opacity: .65;
+            opacity: .6;
             cursor: pointer;
+            transition: background .14s, opacity .14s;
         }
 
         .tab .close:hover {
-            background: rgba(0, 0, 0, .12);
+            background: rgba(255, 255, 255, .22);
             opacity: 1;
         }
 
@@ -208,40 +176,169 @@
             margin: 0 4px;
             border-radius: 50%;
             background: currentColor;
-            opacity: .45;
+            opacity: .5;
         }
 
         .tab.active .dot {
-            background: var(--navy-600);
+            background: var(--navy-500);
             opacity: 1;
         }
 
         .version {
             flex: none;
-            padding: 4px 11px;
-            border: 1px solid rgba(255, 255, 255, .25);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: 26px;
+            padding: 0 11px;
+            border: 1px solid rgba(255, 255, 255, .22);
             border-radius: 999px;
             background: transparent;
             color: var(--navy-300);
+            font: inherit;
             font-size: 11px;
             letter-spacing: .02em;
             cursor: pointer;
-            transition: background .15s, color .15s, border-color .15s;
+            transition: background .16s, color .16s, border-color .16s;
         }
+
+        .version:hover {
+            background: rgba(255, 255, 255, .14);
+            border-color: transparent;
+            color: #fff;
+        }
+
+        /* Шинэчлэлт бэлэн болоход анзаарагдана. */
+        .version.fresh {
+            border-color: transparent;
+            background: var(--orange);
+            color: #3b2305;
+            font-weight: 700;
+        }
+
+        .version .pip {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            opacity: .75;
+        }
+
+        /* ───────── Доод мөр: шилжих товч, хаяг ───────── */
+
+        .row--address {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 10px 6px;
+        }
+
+        .nav {
+            display: flex;
+            align-items: center;
+            gap: 1px;
+        }
+
+        .nav button {
+            width: 26px;
+            height: 26px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--navy-300);
+            cursor: pointer;
+            transition: background .15s, color .15s;
+        }
+
+        .nav button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, .15);
+            color: #fff;
+        }
+
+        .nav button:disabled { opacity: .28; cursor: default; }
+
+        .nav svg {
+            width: 16px;
+            height: 16px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .address {
+            flex: 1;
+            min-width: 0;
+            height: 26px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 0 6px 0 10px;
+            border: 1px solid rgba(255, 255, 255, .08);
+            border-radius: 8px;
+            background: rgba(0, 0, 0, .18);
+            color: var(--navy-100);
+            font-size: 11.5px;
+            cursor: default;
+            transition: border-color .16s, background .16s;
+        }
+
+        .address:hover {
+            border-color: rgba(255, 255, 255, .2);
+            background: rgba(0, 0, 0, .24);
+        }
+
+        .address .scheme {
+            flex: none;
+            font-size: 10px;
+            opacity: .7;
+        }
+
+        .address .path {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            user-select: text;
+        }
+
+        .address .copy {
+            flex: none;
+            margin-left: auto;
+            height: 19px;
+            padding: 0 9px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--navy-300);
+            font: inherit;
+            font-size: 10.5px;
+            cursor: pointer;
+            transition: background .14s, color .14s;
+        }
+
+        .address .copy:hover {
+            background: rgba(255, 255, 255, .18);
+            color: #fff;
+        }
+
+        /* ───────── Богино мэдэгдэл ───────── */
 
         .notice {
             position: fixed;
-            /* Мөрийн өндөрт багтана (74px) — таслагдахгүй. */
-            top: 46px;
+            top: 44px;
             right: 12px;
             max-width: 340px;
-            padding: 4px 11px;
+            padding: 5px 12px;
             border-radius: 9px;
-            background: rgba(255, 255, 255, .96);
+            background: rgba(255, 255, 255, .97);
             color: var(--navy-800);
             font-size: 11.5px;
             font-weight: 600;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, .3);
             opacity: 0;
             transform: translateY(-6px);
             transition: opacity .18s, transform .18s;
@@ -250,34 +347,38 @@
         }
 
         .notice.show { opacity: 1; transform: translateY(0); }
-
-        .version:hover {
-            background: rgba(255, 255, 255, .14);
-            border-color: transparent;
-            color: #fff;
-        }
     </style>
 </head>
 <body>
     <div class="row row--tabs">
-        <div class="nav">
-        <button id="back" title="Буцах" aria-label="Буцах" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <!--
+            Лого нь үргэлж энд байна — дарахад manage.dornogovi.gov.mn
+            нүүр хуудас руу буцна.
+        -->
+        <button type="button" class="brand" id="brand"
+                title="Нүүр хуудас — manage.dornogovi.gov.mn">
+            <img src="logo.png" alt="">
+            <span>Manage</span>
         </button>
-        <button id="forward" title="Урагшлах" aria-label="Урагшлах" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-        </button>
-        <button id="reload" title="Дахин ачаалах" aria-label="Дахин ачаалах">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 5v6h-6"/></svg>
-        </button>
-    </div>
 
-    <div id="tabs"></div>
+        <div id="tabs"></div>
 
         <button id="update" class="version" title="Шинэчлэлт шалгах"></button>
     </div>
 
     <div class="row row--address">
+        <div class="nav">
+            <button id="back" title="Буцах" aria-label="Буцах" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <button id="forward" title="Урагшлах" aria-label="Урагшлах" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <button id="reload" title="Дахин ачаалах" aria-label="Дахин ачаалах">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 5v6h-6"/></svg>
+            </button>
+        </div>
+
         <div class="address" title="Одоогийн хаяг">
             <span class="scheme" id="lock">&#128274;</span>
             <span class="path" id="url">—</span>
@@ -290,6 +391,7 @@
     <script>
         const list = document.getElementById('tabs');
         const back = document.getElementById('back');
+        const forward = document.getElementById('forward');
         const update = document.getElementById('update');
 
         window.mdTabs.version().then((version) => {
@@ -297,6 +399,19 @@
         });
 
         update.addEventListener('click', () => window.mdTabs.checkUpdates());
+
+        // Шинэчлэлт татагдаж бэлэн болбол тэмдэг нь улбар шар болно.
+        window.mdTabs.onUpdateReady((version) => {
+            update.classList.add('fresh');
+            update.title = `v${version} бэлэн — дарж суулгана`;
+            update.replaceChildren(
+                Object.assign(document.createElement('span'), { className: 'pip' }),
+                document.createTextNode(`v${version} бэлэн`),
+            );
+        });
+
+        // Лого — нүүр хуудас руу.
+        document.getElementById('brand').addEventListener('click', () => window.mdTabs.home());
 
         let noticeTimer = null;
 
@@ -308,8 +423,6 @@
             clearTimeout(noticeTimer);
             noticeTimer = setTimeout(() => box.classList.remove('show'), 4000);
         });
-
-        const forward = document.getElementById('forward');
 
         back.addEventListener('click', () => window.mdTabs.back());
         forward.addEventListener('click', () => window.mdTabs.forward());

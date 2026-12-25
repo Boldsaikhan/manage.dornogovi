@@ -20,7 +20,7 @@ const {
 } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { checkForUpdates, installPendingOnQuit } = require('./updater');
+const { checkForUpdates, installPendingOnQuit, whenUpdateReady } = require('./updater');
 
 /*
  * Chromium гуравдагч cookie/storage-ийг хуваадаг тул Keycloak (auth.itc.gov.mn)
@@ -716,6 +716,11 @@ if (! app.requestSingleInstanceLock()) {
         setTimeout(() => checkForUpdates(SITE_URL, { parent: win }), 8000);
         setInterval(() => checkForUpdates(SITE_URL, { parent: win }), 20 * 60 * 1000);
 
+        // Шинэчлэлт бэлэн бол хувилбарын тэмдэг улбар шар болж анхааруулна.
+        whenUpdateReady((version) => {
+            tabBar?.webContents.send('tabs:update-ready', version);
+        });
+
         app.on('activate', () => {
             if (! win || win.isDestroyed()) {
                 createMainWindow();
@@ -820,6 +825,29 @@ ipcMain.handle('md:log', (event, message) => {
 
 // Табын мөрийн үйлдлүүд.
 ipcMain.on('tabs:activate', (event, id) => activate(Number(id)));
+
+/*
+ * Лого дарахад нүүр хуудас руу.
+ *
+ * Хаана ч байсан — өөр табд, холбосон сайт дээр, гүн доторх хуудсанд —
+ * Manage-ийн нүүр хуудас руу буцаана. Нүүр таб байхгүй бол шинээр нээнэ.
+ */
+ipcMain.on('tabs:home', () => {
+    const home = tabs.find((tab) => tab.home);
+
+    if (! home) {
+        createTab(SITE_URL, { home: true });
+
+        return;
+    }
+
+    activate(home.id);
+
+    // Аль хэдийн нүүр дээр байвал дахин ачаалахгүй — хоосон хүлээлт гарна.
+    if (home.view.webContents.getURL() !== SITE_URL) {
+        home.view.webContents.loadURL(SITE_URL);
+    }
+});
 ipcMain.on('tabs:close', (event, id) => closeTab(Number(id)));
 ipcMain.on('tabs:back', () => {
     const tab = activeTab();
