@@ -289,6 +289,8 @@ return [
         ],
         'row_number' => 'Д/д',
         'columns' => [
+            // Аль хэлтэст хамаарах нь — Word бүртгэлийн бүлгийн гарчгаас.
+            ['key' => 'unit', 'label' => 'Хэлтэс', 'align' => 'left', 'from_options' => true, 'server_filter' => true, 'edit' => 'unit'],
             // Гарчгийг ХХНЖ-ийн хэргүүдээс сонгоно.
             ['key' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'align' => 'left', 'edit' => 'title', 'edit_case_list' => true],
             ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period', 'edit_period_range' => true],
@@ -296,6 +298,7 @@ return [
             ['key' => 'note', 'label' => 'Тэмдэглэл', 'align' => 'left', 'edit' => 'note'],
         ],
         'fields' => [
+            ['name' => 'unit', 'label' => 'Хэлтэс', 'type' => 'select', 'options' => \App\Support\ArchiveCaseIndex::unitOptions()],
             ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'archive_case_list', 'required' => true],
             ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'period_range'],
             ['name' => 'page_count', 'label' => 'Хуудасны тоо', 'type' => 'number'],
@@ -306,6 +309,8 @@ return [
             // Түр хадгалах — жагсаалтын зүйлийн дугаар, хадгалах хугацаа нэмэгдэнэ.
             'tur' => [
                 'columns' => [
+                    // Аль хэлтэст хамаарах нь — Word бүртгэлийн бүлгийн гарчгаас.
+                    ['key' => 'unit', 'label' => 'Хэлтэс', 'align' => 'left', 'from_options' => true, 'server_filter' => true, 'edit' => 'unit'],
                     /*
                      * Гарчгийг ХХНЖ-ээс сонгоход жагсаалтын зүйлийн
                      * дугаар, хадгалах хугацаа нь хамт бичигдэнэ.
@@ -317,6 +322,7 @@ return [
                     ['key' => 'note', 'label' => 'Тэмдэглэл', 'align' => 'left', 'edit' => 'note'],
                 ],
                 'fields' => [
+                    ['name' => 'unit', 'label' => 'Хэлтэс', 'type' => 'select', 'options' => \App\Support\ArchiveCaseIndex::unitOptions()],
                     ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'archive_case_list', 'required' => true],
                     ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'period_range'],
                     ['name' => 'page_count', 'label' => 'Хуудасны тоо', 'type' => 'number'],

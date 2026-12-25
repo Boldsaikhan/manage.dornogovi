@@ -38,6 +38,8 @@ const props = defineProps({
     scopeCategories: { type: Array, default: () => [] },
     storeUrl: String,
     scopeTabs: { type: Array, default: () => [] },
+    // Сервер дээр шүүгддэг багана: { багана: сонгосон утга }.
+    serverFilters: { type: Object, default: () => ({}) },
     externalLink: { type: Object, default: null },
     activeScope: { type: String, default: 'all' },
     scopeField: { type: String, default: null },
@@ -63,6 +65,9 @@ props.columns.forEach((col) => (filters[col.key] = ''));
 const hasFilters = computed(() => Object.values(filters).some((v) => String(v).trim() !== ''));
 
 const clearFilters = () => Object.keys(filters).forEach((key) => (filters[key] = ''));
+
+// Сервер талд «бөглөөгүй мөр» гэдгийг заах тэмдэг.
+const SERVER_EMPTY = '—';
 
 // Таб солигдоход хайлт цэвэрлэгдэнэ.
 watch(() => props.activeScope, () => clearFilters());
@@ -114,6 +119,45 @@ const matchesJump = (row) => props.columns.some((col) => cellMatchesFilter(
     jumpTerm.value,
     { digits: dateColumns.value.includes(col.key), normalize: searchKey },
 ));
+
+/*
+ * Сервер талын шүүлт.
+ *
+ * Жагсаалт нь хамгийн сүүлийн 1000 мөрөөр хязгаарлагддаг тул хэлтэс
+ * гэх мэт бүлэглэх баганыг хөтөч дээр шүүвэл эртний мөрүүд нь
+ * орхигдоно. Тиймээс хаягийн мөрөөр дамжуулж сервер дээр шүүнэ.
+ */
+const serverFilterKeys = computed(() => Object.keys(props.serverFilters ?? {}));
+
+const isServerFiltered = computed(() => Object.values(props.serverFilters ?? {}).some(
+    (value) => String(value ?? '').trim() !== '',
+));
+
+/** Сервер талын бүх шүүлтийг хаягаас хасна. */
+const clearServerFilters = () => {
+    const url = new URL(window.location.href);
+
+    serverFilterKeys.value.forEach((key) => url.searchParams.delete(`f_${key}`));
+    router.get(`${url.pathname}${url.search}`, {}, { preserveScroll: true, preserveState: false });
+};
+
+const clearAllFilters = () => {
+    clearFilters();
+
+    if (isServerFiltered.value) {
+        clearServerFilters();
+    }
+};
+
+const setServerFilter = (key, value) => {
+    const url = new URL(window.location.href);
+
+    String(value ?? '').trim() === ''
+        ? url.searchParams.delete(`f_${key}`)
+        : url.searchParams.set(`f_${key}`, value);
+
+    router.get(`${url.pathname}${url.search}`, {}, { preserveScroll: true, preserveState: false });
+};
 
 const clearJump = () => {
     jumpTerm.value = '';
@@ -1237,18 +1281,38 @@ const destroyRow = (id) => {
                             <th v-if="canExportFile" />
                             <th v-if="rowNumberLabel">
                                 <button
-                                    v-if="hasFilters"
+                                    v-if="hasFilters || isServerFiltered"
                                     type="button"
                                     class="w-full text-[10px] font-semibold text-brand-orange-600 hover:underline"
                                     title="Хайлтыг цэвэрлэх"
-                                    @click="clearFilters"
+                                    @click="clearAllFilters"
                                 >
                                     Цэвэрлэх
                                 </button>
                                 <span v-else class="text-[10px] text-slate-300">Хайх</span>
                             </th>
                             <th v-for="col in columns" :key="col.key">
+                                <!-- Сервер дээр шүүгддэг багана — бүх мөрийг хамарна -->
+                                <select
+                                    v-if="serverFilterKeys.includes(col.key)"
+                                    :value="serverFilters[col.key] ?? ''"
+                                    class="w-full"
+                                    :aria-label="col.label + ' шүүх'"
+                                    :title="col.label + '-ээр шүүнэ — бүх мөрийг хамарна'"
+                                    @change="setServerFilter(col.key, $event.target.value)"
+                                >
+                                    <option value="">Бүгд</option>
+                                    <option
+                                        v-for="(label, value) in (inlineFields[col.key]?.options ?? {})"
+                                        :key="value"
+                                        :value="value"
+                                    >
+                                        {{ label }}
+                                    </option>
+                                    <option :value="SERVER_EMPTY">Бөглөөгүй</option>
+                                </select>
                                 <input
+                                    v-else
                                     v-model="filters[col.key]"
                                     type="search"
                                     :placeholder="col.date ? '2026.09 / −' : EMPTY_FILTER_PLACEHOLDER"
