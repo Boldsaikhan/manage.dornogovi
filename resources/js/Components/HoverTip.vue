@@ -1,8 +1,8 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 /**
- * Тайлбарыг хулганы дээд талд харуулна.
+ * Тайлбарыг элементийн дээр, зай хүрэхгүй бол доор нь харуулна.
  *
  * Хөтчийн өөрийн `title` тайлбар хулганы доор, хойшлоод гардаг бөгөөд
  * байрлалыг нь тохируулах боломжгүй. Тиймээс `title`-ыг түр аваад
@@ -11,23 +11,58 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
  */
 const text = ref('');
 const style = ref({});
+const tip = ref(null);
 
 /** Тайлбарыг нь түр авсан элемент. */
 let holder = null;
 let holderTitle = '';
 
-const place = (el) => {
+/** Дэлгэцийн ирмэгээс үлдээх зай. */
+const GAP = 8;
+
+/**
+ * Тайлбарыг элементийн дээр, багтахгүй бол ДООР нь байрлуулна.
+ *
+ * ⚠️ Урьд нь үргэлж дээр нь тавьдаг байв. Толгойн мөрийн icon-ууд
+ *    дэлгэцийн хамгийн дээд талд байдаг тул тайлбар нь дэлгэцээс
+ *    гараад огт харагддаггүй байлаа. Одоо зай хүрэхгүй бол доош нь
+ *    эргүүлж, хажуу тийш нь ч багтаана.
+ */
+const place = async (el) => {
+    // Хэмжээг нь мэдэхийн тулд эхлээд үл харагдахаар зурна.
+    style.value = { position: 'fixed', left: '0px', top: '0px', opacity: 0, zIndex: 300 };
+
+    await nextTick();
+
+    const box = tip.value;
+
+    if (! box || ! holder) {
+        return;
+    }
+
     const rect = el.getBoundingClientRect();
-    const left = Math.min(
-        Math.max(8, rect.left + rect.width / 2),
-        window.innerWidth - 8,
-    );
+    const width = box.offsetWidth;
+    const height = box.offsetHeight;
+
+    // Хэвтээ: төвлөрүүлээд хоёр ирмэгт багтаана.
+    let left = rect.left + rect.width / 2;
+    const half = width / 2;
+
+    left = Math.max(half + GAP, Math.min(left, window.innerWidth - half - GAP));
+
+    // Босоо: дээр нь зай байвал дээр, үгүй бол доор.
+    let top = rect.top - height - GAP;
+
+    if (top < GAP) {
+        top = rect.bottom + GAP;
+    }
+
+    top = Math.max(GAP, Math.min(top, window.innerHeight - height - GAP));
 
     style.value = {
         position: 'fixed',
         left: `${left}px`,
-        // Элементийн дээд ирмэгээс 8px дээш.
-        bottom: `${window.innerHeight - rect.top + 8}px`,
+        top: `${top}px`,
         transform: 'translateX(-50%)',
         zIndex: 300,
     };
@@ -109,6 +144,7 @@ onBeforeUnmount(() => {
     <Teleport to="body">
         <div
             v-if="text"
+            ref="tip"
             class="pointer-events-none max-w-xs rounded-lg bg-slate-900/95 px-2.5 py-1.5 text-center text-xs font-medium leading-snug text-white shadow-lg"
             :style="style"
             role="tooltip"
