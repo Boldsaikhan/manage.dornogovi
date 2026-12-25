@@ -65,6 +65,25 @@ class DesktopAutoUpdateTest extends TestCase
         $this->assertFileExists(base_path('desktop-app/scripts/release.js'));
     }
 
+    public function test_лого_нь_үргэлж_нүүр_хуудас_руу_аваачна(): void
+    {
+        $tabs = (string) file_get_contents(base_path('desktop-app/src/tabs.html'));
+        $preload = (string) file_get_contents(base_path('desktop-app/src/preload-tabs.js'));
+        $main = (string) file_get_contents(base_path('desktop-app/src/main.js'));
+
+        // Лого нь табын мөрөнд байнга байна.
+        $this->assertStringContainsString('id="brand"', $tabs);
+        $this->assertStringContainsString('src="logo.png"', $tabs);
+        $this->assertStringContainsString('window.mdTabs.home()', $tabs);
+
+        $this->assertStringContainsString("tabs:home", $preload);
+        $this->assertStringContainsString("ipcMain.on('tabs:home'", $main);
+        $this->assertStringContainsString('loadURL(SITE_URL)', $main);
+
+        // Лого нь суулгацтай хамт явна.
+        $this->assertFileExists(base_path('desktop-app/src/logo.png'));
+    }
+
     public function test_програм_ардаа_татаж_хаагдахад_суулгадаг_байх(): void
     {
         $updater = (string) file_get_contents(base_path('desktop-app/src/updater.js'));

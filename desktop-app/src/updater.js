@@ -224,6 +224,14 @@ let installOnQuit = false;
 /** Аль хувилбарыг санал болгосон бэ — нэг хувилбарыг дахин дахин сануулахгүй. */
 let offeredVersion = '';
 
+/** Шинэчлэлт бэлэн болоход табын мөрөнд мэдэгдэх дуудлага. */
+let onReady = null;
+
+/** Табын мөр бэлэн шинэчлэлтийг тэмдэглэж харуулна. */
+function whenUpdateReady(callback) {
+    onReady = typeof callback === 'function' ? callback : null;
+}
+
 const send = (state) => {
     if (updateWin && ! updateWin.isDestroyed()) {
         updateWin.webContents.send('update:state', state);
@@ -573,6 +581,11 @@ async function checkForUpdates(siteUrl, { silent = true, parent = null, notify =
     // Програм хаагдахад нь дуугүйхэн суулгахаар тэмдэглэнэ.
     installOnQuit = true;
 
+    // Табын мөрийн хувилбарын тэмдэг шинэчлэлт хүлээж байгааг харуулна.
+    if (onReady) {
+        onReady(pending.latest);
+    }
+
     /*
      * Нэг хувилбарыг зөвхөн НЭГ удаа сануулна. «Дараа» гэж хаасан
      * хүнд 20 минут тутам цонх гарч ирвэл залхаана — хаахад нь
@@ -607,4 +620,4 @@ function installPendingOnQuit() {
     return true;
 }
 
-module.exports = { checkForUpdates, compareVersions, installPendingOnQuit };
+module.exports = { checkForUpdates, compareVersions, installPendingOnQuit, whenUpdateReady };

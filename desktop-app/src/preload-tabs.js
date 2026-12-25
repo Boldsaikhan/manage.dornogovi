@@ -15,9 +15,14 @@ contextBridge.exposeInMainWorld('mdTabs', {
     back: () => ipcRenderer.send('tabs:back'),
     forward: () => ipcRenderer.send('tabs:forward'),
     reload: () => ipcRenderer.send('tabs:reload'),
+    // Лого дарахад нүүр хуудас руу.
+    home: () => ipcRenderer.send('tabs:home'),
     checkUpdates: () => ipcRenderer.send('tabs:update'),
     onNotice: (callback) => {
         ipcRenderer.on('tabs:notice', (event, text) => callback(text));
     },
     version: () => ipcRenderer.invoke('tabs:version'),
+    onUpdateReady: (callback) => {
+        ipcRenderer.on('tabs:update-ready', (event, version) => callback(version));
+    },
 });
