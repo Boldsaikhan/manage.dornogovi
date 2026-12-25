@@ -25,6 +25,8 @@ const props = defineProps({
     canImportFile: { type: Boolean, default: false },
     canExportFile: { type: Boolean, default: false },
     hasAuditLog: { type: Boolean, default: false },
+    // Буцаах, дахих товчны төлөв: { can_undo, can_redo, undo_label, redo_label }
+    undoState: { type: Object, default: () => ({}) },
     // Нүд бүрийн засварлах тодорхойлолт: { баганы түлхүүр: { field, type, options, people } }
     inlineFields: { type: Object, default: () => ({}) },
     canAddBlankRow: { type: Boolean, default: false },
@@ -237,6 +239,63 @@ watch(() => props.rows, () => {
  * Өөрчлөлтийн түүх — хэн, хэзээ, юуг сольсныг харуулна.
  */
 const showLogs = ref(false);
+
+/*
+ * Буцаах, дахих.
+ *
+ * Сервер нь зөвхөн тухайн хэрэглэгчийн сүүлийн үйлдлийг буцаана.
+ */
+const undoBusy = ref(false);
+
+/*
+ * Буцаалтын хариуг харуулна.
+ *
+ * Энэ хуудас урьд нь ямар ч мэдэгдэл харуулдаггүй байв — буцаах
+ * товч юу хийснийг хэлэхгүй бол хэрэглэгч мэдэхгүй.
+ */
+const flashNote = computed(() => {
+    const flash = usePage().props.flash ?? {};
+
+    if (flash.warning) { return { text: flash.warning, tone: 'warn' }; }
+    if (flash.success) { return { text: flash.success, tone: 'ok' }; }
+
+    return null;
+});
+
+const stepHistory = (name) => {
+    if (undoBusy.value) { return; }
+
+    undoBusy.value = true;
+
+    router.post(route(`modules.${name}`, props.module), {}, {
+        preserveScroll: true,
+        onFinish: () => { undoBusy.value = false; },
+    });
+};
+
+/*
+ * Дэлгэц томсгох — хүснэгтийн хэсгийг бүтэн дэлгэцээр харуулна.
+ * Хажуугийн цэс, толгой далдарч бүртгэл илүү олон мөр багтана.
+ */
+const pageRef = ref(null);
+const isFullscreen = ref(false);
+
+const syncFullscreen = () => {
+    isFullscreen.value = !! document.fullscreenElement;
+};
+
+const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+        document.exitFullscreen?.();
+
+        return;
+    }
+
+    pageRef.value?.requestFullscreen?.();
+};
+
+onMounted(() => document.addEventListener('fullscreenchange', syncFullscreen));
+onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFullscreen));
 const logsBusy = ref(false);
 const logRows = ref([]);
 
@@ -844,7 +903,16 @@ const destroyRow = (id) => {
 
 <template>
     <AuthenticatedLayout :title="title">
-        <div class="ui-page">
+        <div ref="pageRef" class="ui-page" :class="{ 'ui-page--fullscreen': isFullscreen }">
+            <div
+                v-if="flashNote"
+                class="rounded-lg border px-4 py-2 text-sm"
+                :class="flashNote.tone === 'warn'
+                    ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'"
+            >
+                {{ flashNote.text }}
+            </div>
             <!-- Толгой самбарын хайлтаас ирсэн бол юу хайснаа харуулна. -->
             <div v-if="jumpTerm" class="ui-jump-chip">
                 <span class="truncate">«{{ jumpTerm }}» хайлтаар шүүгдсэн</span>
@@ -932,6 +1000,53 @@ const destroyRow = (id) => {
                     >
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4 4 4M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" />
+                        </svg>
+                    </button>
+
+                    <button
+                        v-if="canManage"
+                        type="button"
+                        class="ui-icon-btn"
+                        :disabled="! undoState.can_undo || undoBusy"
+                        :title="undoState.can_undo
+                            ? `Буцаах: ${undoState.undo_label}`
+                            : 'Буцаах үйлдэл алга'"
+                        aria-label="Буцаах"
+                        @click="stepHistory('undo')"
+                    >
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 10H5V6m.6 4.6A7 7 0 1 1 5 14" />
+                        </svg>
+                    </button>
+
+                    <button
+                        v-if="canManage"
+                        type="button"
+                        class="ui-icon-btn"
+                        :disabled="! undoState.can_redo || undoBusy"
+                        :title="undoState.can_redo
+                            ? `Дахин хийх: ${undoState.redo_label}`
+                            : 'Дахин хийх үйлдэл алга'"
+                        aria-label="Дахих"
+                        @click="stepHistory('redo')"
+                    >
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10h4V6m-4.6 4.6A7 7 0 1 0 19 14" />
+                        </svg>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="ui-icon-btn"
+                        :title="isFullscreen ? 'Дэлгэцийг жижиг болгох' : 'Дэлгэц дүүрэн харах'"
+                        aria-label="Дэлгэц дүүрэн"
+                        @click="toggleFullscreen"
+                    >
+                        <svg v-if="! isFullscreen" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5m11-5v5h-5" />
+                        </svg>
+                        <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5" />
                         </svg>
                     </button>
 

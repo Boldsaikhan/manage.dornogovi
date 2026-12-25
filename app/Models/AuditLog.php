@@ -27,12 +27,15 @@ class AuditLog extends Model
     protected $fillable = [
         'user_id', 'model_type', 'model_id', 'action',
         'scope', 'label', 'summary', 'changes', 'source', 'ip',
+        'undone_at', 'snapshot',
     ];
 
     protected function casts(): array
     {
         return [
             'changes' => 'array',
+            'snapshot' => 'array',
+            'undone_at' => 'datetime',
             'created_at' => 'datetime',
         ];
     }
@@ -56,6 +59,7 @@ class AuditLog extends Model
         ?string $summary = null,
         ?array $changes = null,
         ?string $source = null,
+        ?array $snapshot = null,
     ): void {
         /*
          * Лог бичих нь хэрэглэгчийн ажлыг хэзээ ч зогсоохгүй.
@@ -74,6 +78,8 @@ class AuditLog extends Model
                 'label' => self::trim($label, 240),
                 'summary' => self::trim($summary, 2000),
                 'changes' => self::cleanChanges($changes),
+                // Устгасан мөрийг буцаахын тулд бүтнээр нь үлдээнэ.
+                'snapshot' => $snapshot,
                 'source' => $source ?? (app()->runningInConsole() ? 'console' : 'web'),
                 'ip' => app()->runningInConsole() ? null : Request::ip(),
                 'created_at' => now(),

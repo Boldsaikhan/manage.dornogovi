@@ -12,6 +12,7 @@ use App\Support\AssignmentRegisterImporter;
 use App\Support\DocxTableWriter;
 use App\Support\ModuleAccess;
 use App\Support\ModuleRowImporter;
+use App\Support\ModuleUndo;
 use App\Support\PdfTableWriter;
 use App\Support\XlsxTableWriter;
 use App\Support\TabularFileReader;
@@ -175,6 +176,10 @@ class ModuleResourceController extends Controller
             // Гадаад эх сурвалж руу шууд очих холбоос (жишээ нь legalinfo.mn).
             'externalLink' => $config['external_link'] ?? null,
             'canManage' => ModuleAccess::canEdit($request->user(), $module),
+            // Буцаах, дахих товчнуудын төлөв.
+            'undoState' => ModuleAccess::canEdit($request->user(), $module)
+                ? ModuleUndo::state($request->user(), $module)
+                : ['can_undo' => false, 'can_redo' => false, 'undo_label' => '', 'redo_label' => ''],
             'storeUrl' => route('modules.store', $module),
             'destroyUrlTemplate' => url('/modules/'.$module).'/{id}',
         ]);
@@ -571,6 +576,7 @@ class ModuleResourceController extends Controller
         array $config,
         ?string $summary = null,
         ?array $changes = null,
+        ?array $snapshot = null,
     ): void {
         AuditLog::record(
             modelType: $module,
@@ -580,6 +586,7 @@ class ModuleResourceController extends Controller
             label: $this->rowLabel($row),
             summary: $summary,
             changes: $changes,
+            snapshot: $snapshot,
         );
     }
 
@@ -618,7 +625,12 @@ class ModuleResourceController extends Controller
                 continue;
             }
 
-            $changes[(string) ($labels[$name] ?? $name)] = ['from' => $oldText, 'to' => $newText];
+            $changes[(string) ($labels[$name] ?? $name)] = [
+                // Буцаахдаа аль баганыг сэргээхээ мэдэхийн тулд нэрийг нь үлдээнэ.
+                'field' => $name,
+                'from' => $oldText,
+                'to' => $newText,
+            ];
         }
 
         return $changes;
@@ -698,6 +710,49 @@ class ModuleResourceController extends Controller
                 'note' => $row->note,
             ])->all(),
         ]);
+    }
+
+    /**
+     * Сүүлийн үйлдлээ буцаана.
+     *
+     * Зөвхөн өөрийн хийсэн үйлдлийг, зөвхөн засах эрхтэй мөрөн дээр.
+     */
+    public function undo(Request $request, string $module): RedirectResponse
+    {
+        return $this->undoStep($request, $module, 'undo');
+    }
+
+    /** Буцаасан үйлдлээ дахин хийнэ. */
+    public function redo(Request $request, string $module): RedirectResponse
+    {
+        return $this->undoStep($request, $module, 'redo');
+    }
+
+    private function undoStep(Request $request, string $module, string $step): RedirectResponse
+    {
+        $config = $this->configFor($module);
+        abort_unless(ModuleAccess::canEdit($request->user(), $module), 403);
+
+        $user = $request->user();
+
+        $allows = fn (Model $row) => ModuleOwnScope::allows($user, $module, $row);
+
+        $result = $step === 'undo'
+            ? ModuleUndo::undo($user, $module, $config['model'], $allows)
+            : ModuleUndo::redo($user, $module, $config['model'], $allows);
+
+        if (! $result['ok']) {
+            return back()->with('warning', $result['message']);
+        }
+
+        AuditLog::record(
+            modelType: $module,
+            modelId: null,
+            action: 'restored',
+            summary: $result['message'],
+        );
+
+        return back()->with('success', $result['message']);
     }
 
     /**
@@ -1210,7 +1265,7 @@ class ModuleResourceController extends Controller
         $row = $config['model']::query()->whereKey($id)->firstOrFail();
         abort_unless(ModuleOwnScope::allows($request->user(), $module, $row), 403);
 
-        $this->log($module, $row, 'deleted', $config);
+        $this->log($module, $row, 'deleted', $config, snapshot: $row->getAttributes());
 
         $this->deleteStoredFile($row);
         $row->delete();
