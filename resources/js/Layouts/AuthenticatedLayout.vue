@@ -182,8 +182,6 @@ const accentLabel = computed(
 onMounted(() => {
     window.addEventListener('keydown', onJumpShortcut);
     publishSystemHosts();
-
-    pushBookmarks();
     try {
         sidebarCollapsed.value = localStorage.getItem(SIDEBAR_COLLAPSE_KEY) !== '0';
         aiOpen.value = localStorage.getItem(AI_PANEL_KEY) === '1';
@@ -436,38 +434,6 @@ const isCurrent = (routeName) => {
         return false;
     }
 };
-
-/**
- * Холбосон системүүдээ програмын хавчуургын мөрөнд дамжуулна.
- *
- * Админ шинэ систем нэмэх, эрх өөрчлөгдөх бүрд хавчуурга нь өөрөө
- * шинэчлэгдэнэ — програмд хаягийг нь гараар бичих шаардлагагүй.
- */
-const pushBookmarks = () => {
-    if (! window.manageDesktop?.setBookmarks) {
-        return;
-    }
-
-    const list = linkedSystems.value.map((sys) => ({
-        name: sys.name,
-        url: new URL(linkedSystemOpenUrl(sys), window.location.origin).toString(),
-    }));
-
-    try {
-        window.manageDesktop.setBookmarks(list);
-    } catch {
-        // Програмын хувилбар хуучин — хавчуурга гарахгүй, цэс нь ажиллана.
-    }
-};
-
-/*
- * Систем нэмэгдэх, хасагдах бүрд хавчуургыг шинэчилнэ.
- *
- * ⚠️ Энэ мөр нь pushBookmarks-ын ДООР байх ёстой. Дээр нь тавихад
- *    `const` хараахан утга аваагүй байх тул setup нь ReferenceError
- *    өгч, хуудас бүхэлдээ цагаан болдог.
- */
-watch(linkedSystems, pushBookmarks, { deep: true });
 
 const linkedSystemOpenUrl = (sys) => {
     /*

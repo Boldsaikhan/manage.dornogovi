@@ -109,22 +109,8 @@ const softenSsoCookies = (ses) => {
  */
 const BASE_BAR_HEIGHT = 42;
 
-/** Хавчуургын мөрийн өндөр — холбосон систем байвал нэмэгдэнэ. */
-const BOOKMARK_ROW_HEIGHT = 32;
-
-/**
- * Холбосон системүүд — хавчуурга болж харагдана.
- *
- * Жагсаалтыг системийн хуудас өөрөө дамжуулна (`md:bookmarks`) тул
- * програмд хаягийг нь гараар бичих шаардлагагүй: админ шинэ систем
- * нэмэхэд хавчуурга нь өөрөө гарч ирнэ.
- *
- * @type {Array<{name: string, url: string, icon: string}>}
- */
-let bookmarks = [];
-
-/** Толгойн нийт өндөр — хавчуурга байгаа эсэхээс хамаарна. */
-let barHeight = BASE_BAR_HEIGHT;
+/** Толгойн нийт өндөр. */
+const barHeight = BASE_BAR_HEIGHT;
 
 /**
  * Хост → нэвтрэх мэдээлэл.
@@ -336,7 +322,6 @@ const sendState = () => {
         canGoBack: current ? canGoBack(current.view.webContents) : false,
         canGoForward: current ? canGoForward(current.view.webContents) : false,
         url: current ? current.view.webContents.getURL() : '',
-        bookmarks,
     });
 };
 
@@ -849,114 +834,6 @@ ipcMain.handle('md:log', (event, message) => {
 });
 
 // Табын мөрийн үйлдлүүд.
-/**
- * Системийн хуудас холбосон системүүдээ дамжуулна.
- *
- * Зөвхөн системийн хуудас илгээж чадна — гадны сайт хуурамч хавчуурга
- * тавих боломжгүй. Хаяг бүрийг http/https эсэхийг нь шалгана.
- */
-ipcMain.handle('md:bookmarks', (event, list) => {
-    if (! isSiteUrl(event.sender.getURL())) {
-        logLine('bookmarks: татгалзав (системийн хуудас биш)');
-
-        return false;
-    }
-
-    const clean = (Array.isArray(list) ? list : [])
-        .map((item) => ({
-            name: String(item?.name ?? '').trim().slice(0, 40),
-            url: String(item?.url ?? '').trim(),
-            icon: String(item?.icon ?? '').trim(),
-        }))
-        .filter((item) => item.name !== '' && isWebUrl(item.url))
-        .slice(0, 12);
-
-    // Өөрчлөгдөөгүй бол дэмий дахин байрлуулахгүй.
-    if (JSON.stringify(clean) === JSON.stringify(bookmarks)) {
-        return true;
-    }
-
-    bookmarks = clean;
-    barHeight = BASE_BAR_HEIGHT + (bookmarks.length ? BOOKMARK_ROW_HEIGHT : 0);
-    logLine(`bookmarks: ${bookmarks.length} ширхэг`);
-    layout();
-    sendState();
-
-    return true;
-});
-
-/**
- * Хавчуурга дарахад нээнэ — НЭГ систем НЭГ таб.
- *
- * ⚠️ Урьд нь табын одоогийн хаягтай тулгаж шалгадаг байв. Гэтэл нээсэн
- *    хаяг нь нэвтрэлтийн системүүд рүү дамжин өөрчлөгддөг тул ижил
- *    хавчуургыг дахин дарахад ХОЁР ДАХЬ таб нээгдэж байлаа. Нэг
- *    Keycloak дээр хоёр нэвтрэлт зэрэг явахад session cookie нь
- *    солигдож «Cookie олдсонгүй» гэж уначихдаг.
- */
-ipcMain.on('tabs:open', (event, url) => {
-    const target = String(url ?? '');
-
-    if (! isWebUrl(target)) {
-        return;
-    }
-
-    // Энэ хавчуургаар нээсэн таб аль хэдийн байна уу.
-    const open = tabs.find((tab) => ! tab.home && tab.openedWith === target);
-
-    if (! open) {
-        /*
-         * Өөр систем рүү нэвтрэлт яг явж байвал шинийг эхлүүлэхгүй.
-         * Нэг Keycloak дээр хоёр нэвтрэлт зэрэг явбал хоёулаа уначихдаг.
-         */
-        const busy = tabs.find((tab) => {
-            try {
-                return isSsoHost(new URL(tab.view.webContents.getURL()).host)
-                    && tab.view.webContents.isLoading();
-            } catch {
-                return false;
-            }
-        });
-
-        if (busy) {
-            activate(busy.id);
-            tabBar?.webContents.send('tabs:notice', 'Эхлээд энэ нэвтрэлтээ дуусгана уу.');
-
-            return;
-        }
-
-        createTab(target);
-
-        return;
-    }
-
-    activate(open.id);
-
-    const contents = open.view.webContents;
-
-    // Ачаалж байгаа буюу нэвтрэлт дундуур бол тасалдуулахгүй.
-    if (contents.isLoading()) {
-        return;
-    }
-
-    let host = '';
-
-    try {
-        host = new URL(contents.getURL()).host;
-    } catch {
-        // Хаяггүй — дахин эхлүүлнэ.
-    }
-
-    /*
-     * Зорьсон систем дээрээ хүрчихсэн бол зүгээр л тэр руу нь шилжинэ.
-     * Харин манай хуудсан дээр, эсвэл нэвтрэлтийн системд гацсан
-     * (жишээ нь «Cookie олдсонгүй») бол нэвтрэлтийг дахин эхлүүлнэ.
-     */
-    if (host === '' || host === SITE_HOST || isSsoHost(host)) {
-        contents.loadURL(target);
-    }
-});
-
 ipcMain.on('tabs:activate', (event, id) => activate(Number(id)));
 
 /*
