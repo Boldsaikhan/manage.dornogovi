@@ -266,6 +266,9 @@ Route::middleware('auth')->group(function () {
     // ХХНЖ-ийн гарчгийг ҮЖ-ээс сонгох — бичих үед нь хайна.
     Route::get('/modules/{module}/case-catalog', [ModuleResourceController::class, 'caseCatalog'])
         ->name('modules.case-catalog');
+    // Хадгаламжийн нэгжийн гарчгийг ХХНЖ-ийн хэргээс сонгох.
+    Route::get('/modules/{module}/case-list', [ModuleResourceController::class, 'caseList'])
+        ->name('modules.case-list');
     Route::get('/modules/{module}/export', [ModuleResourceController::class, 'export'])
         ->name('modules.export');
     Route::post('/modules/{module}/import/preview', [ModuleResourceController::class, 'importPreview'])

@@ -611,8 +611,13 @@ const isInlineCell = (row, key) => rowEditing(row) && !! inlineFor(key);
 const catalogTarget = ref(null);
 
 const openCatalog = (target) => {
-    if (! props.formMeta?.case_catalog_url) { return; }
-    catalogTarget.value = target;
+    const url = target.kind === 'case_list'
+        ? props.formMeta?.case_list_url
+        : props.formMeta?.case_catalog_url;
+
+    if (! url) { return; }
+
+    catalogTarget.value = { ...target, url };
 };
 
 const pickCatalog = (entry) => {
@@ -1257,7 +1262,7 @@ const destroyRow = (id) => {
                                         @commit="(v) => saveInline(row, col.key, v)"
                                     />
                                     <span
-                                        v-else-if="inlineFor(col.key).catalog"
+                                        v-else-if="inlineFor(col.key).catalog || inlineFor(col.key).case_list"
                                         class="flex items-start gap-1"
                                     >
                                         <SheetCell
@@ -1271,10 +1276,18 @@ const destroyRow = (id) => {
                                         <button
                                             type="button"
                                             class="ui-icon-btn shrink-0"
-                                            title="Үлгэрчилсэн жагсаалтаас сонгох"
-                                            @click.stop="openCatalog({ row, key: col.key })"
+                                            :title="inlineFor(col.key).case_list
+                                                ? 'Хөтлөх хэргийн нэрийн жагсаалтаас сонгох'
+                                                : 'Үлгэрчилсэн жагсаалтаас сонгох'"
+                                            @click.stop="openCatalog({
+                                                row,
+                                                key: col.key,
+                                                kind: inlineFor(col.key).case_list ? 'case_list' : 'catalog',
+                                            })"
                                         >
-                                            <span class="text-[10px] font-bold">ҮЖ</span>
+                                            <span class="text-[10px] font-bold">
+                                                {{ inlineFor(col.key).case_list ? 'ХХНЖ' : 'ҮЖ' }}
+                                            </span>
                                         </button>
                                     </span>
                                     <SheetCell
@@ -1653,7 +1666,10 @@ const destroyRow = (id) => {
                                 ? 'Энэ хамрах хүрээнд бүртгэлгүй — гараар бичнэ'
                                 : 'Утасны жагсаалт хоосон байна'"
                         />
-                        <div v-else-if="field.type === 'archive_case_catalog'" class="flex items-start gap-2">
+                        <div
+                            v-else-if="field.type === 'archive_case_catalog' || field.type === 'archive_case_list'"
+                            class="flex items-start gap-2"
+                        >
                             <textarea
                                 v-model="form[field.name]"
                                 rows="2"
@@ -1662,9 +1678,13 @@ const destroyRow = (id) => {
                             <button
                                 type="button"
                                 class="ui-btn-ghost shrink-0 whitespace-nowrap"
-                                @click="openCatalog({ form: true, field: field.name })"
+                                @click="openCatalog({
+                                    form: true,
+                                    field: field.name,
+                                    kind: field.type === 'archive_case_list' ? 'case_list' : 'catalog',
+                                })"
                             >
-                                ҮЖ-ээс сонгох
+                                {{ field.type === 'archive_case_list' ? 'ХХНЖ-ээс сонгох' : 'ҮЖ-ээс сонгох' }}
                             </button>
                         </div>
                         <select
@@ -1742,7 +1762,17 @@ const destroyRow = (id) => {
         </Modal>
         <CaseCatalogPicker
         :show="!! catalogTarget"
-        :url="formMeta?.case_catalog_url ?? ''"
+        :url="catalogTarget?.url ?? ''"
+        :filterable="catalogTarget?.kind === 'case_list'"
+        :heading="catalogTarget?.kind === 'case_list'
+            ? 'Хөтлөх хэргийн нэрийн жагсаалтаас сонгох'
+            : 'Үлгэрчилсэн жагсаалтаас сонгох'"
+        :hint="catalogTarget?.kind === 'case_list'
+            ? 'Сонгосон хэргийн гарчиг, хадгалах хугацаа нь хамт бичигдэнэ.'
+            : 'Сонгоход хадгалах хугацаа нь өөрөө бичигдэнэ.'"
+        :search-label="catalogTarget?.kind === 'case_list'
+            ? 'Гарчиг, хэргийн индексээр хайх…'
+            : 'Гарчиг, зүйлийн дугаараар хайх…'"
         @close="catalogTarget = null"
         @pick="pickCatalog"
     />

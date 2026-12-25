@@ -11,6 +11,11 @@ import Modal from '@/Components/Modal.vue';
 const props = defineProps({
     show: { type: Boolean, default: false },
     url: { type: String, default: '' },
+    heading: { type: String, default: 'Үлгэрчилсэн жагсаалтаас сонгох' },
+    hint: { type: String, default: 'Сонгоход хадгалах хугацаа нь өөрөө бичигдэнэ.' },
+    searchLabel: { type: String, default: 'Гарчиг, зүйлийн дугаараар хайх…' },
+    /** Жагсаалтыг табдаа тохируулж шүүх эсэх (ХХНЖ-ийн сонголт). */
+    filterable: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['close', 'pick']);
@@ -21,6 +26,7 @@ const total = ref(0);
 const loading = ref(false);
 const failed = ref(false);
 const boxRef = ref(null);
+const showAll = ref(false);
 
 let timer = null;
 let latest = 0;
@@ -33,7 +39,9 @@ const load = async () => {
     failed.value = false;
 
     try {
-        const res = await fetch(`${props.url}?q=${encodeURIComponent(term.value)}`, {
+        const sep = props.url.includes('?') ? '&' : '?';
+        const all = showAll.value ? '&all=1' : '';
+        const res = await fetch(`${props.url}${sep}q=${encodeURIComponent(term.value)}${all}`, {
             headers: { Accept: 'application/json' },
             credentials: 'same-origin',
         });
@@ -54,6 +62,8 @@ const load = async () => {
     }
 };
 
+watch(showAll, load);
+
 watch(term, () => {
     clearTimeout(timer);
     timer = setTimeout(load, 220);
@@ -62,6 +72,7 @@ watch(term, () => {
 watch(() => props.show, async (open) => {
     if (! open) { return; }
     term.value = '';
+    showAll.value = false;
     rows.value = [];
     await load();
     await nextTick();
@@ -79,8 +90,8 @@ const choose = (row) => {
         <div class="ui-card-pad space-y-3">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <h3 class="ui-title">Үлгэрчилсэн жагсаалтаас сонгох</h3>
-                    <p class="ui-subtitle">Сонгоход хадгалах хугацаа нь өөрөө бичигдэнэ.</p>
+                    <h3 class="ui-title">{{ heading }}</h3>
+                    <p class="ui-subtitle">{{ hint }}</p>
                 </div>
                 <button type="button" class="ui-icon-btn" title="Хаах" @click="$emit('close')">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -94,8 +105,13 @@ const choose = (row) => {
                 v-model="term"
                 type="search"
                 class="ui-input"
-                placeholder="Гарчиг, зүйлийн дугаараар хайх…"
+                :placeholder="searchLabel"
             >
+
+            <label v-if="filterable" class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <input v-model="showAll" type="checkbox" class="rounded border-slate-300">
+                Энэ хэсэгт хамаарахгүй хэргүүдийг ч харуулах
+            </label>
 
             <p class="text-xs text-slate-500 dark:text-slate-400">
                 <template v-if="loading">Хайж байна…</template>
