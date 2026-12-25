@@ -101,8 +101,25 @@ const softenSsoCookies = (ses) => {
     );
 };
 
-/** Табын мөр + хаягийн мөрийн нийт өндөр (px). */
-const TAB_BAR_HEIGHT = 74;
+/** Табын мөр + хаягийн мөрийн өндөр (px). */
+const BASE_BAR_HEIGHT = 74;
+
+/** Хавчуургын мөрийн өндөр — холбосон систем байвал нэмэгдэнэ. */
+const BOOKMARK_ROW_HEIGHT = 32;
+
+/**
+ * Холбосон системүүд — хавчуурга болж харагдана.
+ *
+ * Жагсаалтыг системийн хуудас өөрөө дамжуулна (`md:bookmarks`) тул
+ * програмд хаягийг нь гараар бичих шаардлагагүй: админ шинэ систем
+ * нэмэхэд хавчуурга нь өөрөө гарч ирнэ.
+ *
+ * @type {Array<{name: string, url: string, icon: string}>}
+ */
+let bookmarks = [];
+
+/** Толгойн нийт өндөр — хавчуурга байгаа эсэхээс хамаарна. */
+let barHeight = BASE_BAR_HEIGHT;
 
 /**
  * Хост → нэвтрэх мэдээлэл.
@@ -242,9 +259,9 @@ const contentArea = () => {
 
     return {
         x: 0,
-        y: TAB_BAR_HEIGHT,
+        y: barHeight,
         width,
-        height: Math.max(0, height - TAB_BAR_HEIGHT),
+        height: Math.max(0, height - barHeight),
     };
 };
 
@@ -260,7 +277,7 @@ const layout = () => {
         tabBar.setVisible(! fullscreen);
         tabBar.setBounds(fullscreen
             ? { x: 0, y: 0, width: 0, height: 0 }
-            : { x: 0, y: 0, width, height: TAB_BAR_HEIGHT });
+            : { x: 0, y: 0, width, height: barHeight });
     }
 
     const area = contentArea();
@@ -312,6 +329,7 @@ const sendState = () => {
         canGoBack: current ? canGoBack(current.view.webContents) : false,
         canGoForward: current ? canGoForward(current.view.webContents) : false,
         url: current ? current.view.webContents.getURL() : '',
+        bookmarks,
     });
 };
 
@@ -824,6 +842,62 @@ ipcMain.handle('md:log', (event, message) => {
 });
 
 // Табын мөрийн үйлдлүүд.
+/**
+ * Системийн хуудас холбосон системүүдээ дамжуулна.
+ *
+ * Зөвхөн системийн хуудас илгээж чадна — гадны сайт хуурамч хавчуурга
+ * тавих боломжгүй. Хаяг бүрийг http/https эсэхийг нь шалгана.
+ */
+ipcMain.handle('md:bookmarks', (event, list) => {
+    if (! isSiteUrl(event.sender.getURL())) {
+        logLine('bookmarks: татгалзав (системийн хуудас биш)');
+
+        return false;
+    }
+
+    const clean = (Array.isArray(list) ? list : [])
+        .map((item) => ({
+            name: String(item?.name ?? '').trim().slice(0, 40),
+            url: String(item?.url ?? '').trim(),
+            icon: String(item?.icon ?? '').trim(),
+        }))
+        .filter((item) => item.name !== '' && isWebUrl(item.url))
+        .slice(0, 12);
+
+    // Өөрчлөгдөөгүй бол дэмий дахин байрлуулахгүй.
+    if (JSON.stringify(clean) === JSON.stringify(bookmarks)) {
+        return true;
+    }
+
+    bookmarks = clean;
+    barHeight = BASE_BAR_HEIGHT + (bookmarks.length ? BOOKMARK_ROW_HEIGHT : 0);
+    logLine(`bookmarks: ${bookmarks.length} ширхэг`);
+    layout();
+    sendState();
+
+    return true;
+});
+
+/** Хавчуурга дарахад шинэ табд нээнэ. */
+ipcMain.on('tabs:open', (event, url) => {
+    const target = String(url ?? '');
+
+    if (! isWebUrl(target)) {
+        return;
+    }
+
+    // Аль хэдийн нээлттэй байвал шинээр нээхгүй, тэр руу нь шилжинэ.
+    const open = tabs.find((tab) => tab.view.webContents.getURL() === target);
+
+    if (open) {
+        activate(open.id);
+
+        return;
+    }
+
+    createTab(target);
+});
+
 ipcMain.on('tabs:activate', (event, id) => activate(Number(id)));
 
 /*
