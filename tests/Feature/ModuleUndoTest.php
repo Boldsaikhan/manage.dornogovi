@@ -105,7 +105,7 @@ class ModuleUndoTest extends TestCase
         $user = $this->manager();
 
         $this->actingAs($user)
-            ->post(route('modules.store', 'archives'), ['blank' => true, 'scope' => 'hhnj'])
+            ->post(route('modules.store', 'archives'), ['scope' => 'hhnj', 'title' => 'Шинэ хэрэг'])
             ->assertRedirect();
 
         $row = Archive::query()->latest('id')->firstOrFail();
