@@ -397,9 +397,6 @@ const publishSystemHosts = () => {
 
 watch(systemHosts, publishSystemHosts);
 
-// Систем нэмэгдэх, хасагдах бүрд хавчуургыг шинэчилнэ.
-watch(linkedSystems, pushBookmarks, { deep: true });
-
 /* ── Цэсний бүлгийг хураах ───────────────────────────────────────────
  *
  * Гарчиг дээр дарахад тухайн бүлэг хураагдаж, сонголт нь хөтөчид
@@ -473,6 +470,15 @@ const pushBookmarks = () => {
         // Програмын хувилбар хуучин — хавчуурга гарахгүй, цэс нь ажиллана.
     }
 };
+
+/*
+ * Систем нэмэгдэх, хасагдах бүрд хавчуургыг шинэчилнэ.
+ *
+ * ⚠️ Энэ мөр нь pushBookmarks-ын ДООР байх ёстой. Дээр нь тавихад
+ *    `const` хараахан утга аваагүй байх тул setup нь ReferenceError
+ *    өгч, хуудас бүхэлдээ цагаан болдог.
+ */
+watch(linkedSystems, pushBookmarks, { deep: true });
 
 const linkedSystemOpenUrl = (sys) => {
     /*
