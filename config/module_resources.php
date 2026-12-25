@@ -291,13 +291,13 @@ return [
         'columns' => [
             // Гарчгийг ХХНЖ-ийн хэргүүдээс сонгоно.
             ['key' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'align' => 'left', 'edit' => 'title', 'edit_case_list' => true],
-            ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period'],
+            ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period', 'edit_period_range' => true],
             ['key' => 'page_count', 'label' => 'Хуудасны тоо', 'edit' => 'page_count', 'edit_type' => 'number'],
             ['key' => 'note', 'label' => 'Тэмдэглэл', 'align' => 'left', 'edit' => 'note'],
         ],
         'fields' => [
             ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'archive_case_list', 'required' => true],
-            ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'text'],
+            ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'period_range'],
             ['name' => 'page_count', 'label' => 'Хуудасны тоо', 'type' => 'number'],
             ['name' => 'section', 'label' => 'Бүлэг', 'type' => 'text'],
             ['name' => 'note', 'label' => 'Тэмдэглэл', 'type' => 'textarea'],
@@ -311,14 +311,14 @@ return [
                      * дугаар, хадгалах хугацаа нь хамт бичигдэнэ.
                      */
                     ['key' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'align' => 'left', 'edit' => 'title', 'edit_case_list' => true],
-                    ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period'],
+                    ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period', 'edit_period_range' => true],
                     ['key' => 'page_count', 'label' => 'Хуудасны тоо', 'edit' => 'page_count', 'edit_type' => 'number'],
                     ['key' => 'retention', 'label' => 'Жагсаалтын зүйлийн дугаар, хадгалах хугацаа', 'align' => 'left', 'edit' => 'retention'],
                     ['key' => 'note', 'label' => 'Тэмдэглэл', 'align' => 'left', 'edit' => 'note'],
                 ],
                 'fields' => [
                     ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'archive_case_list', 'required' => true],
-                    ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'text'],
+                    ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'period_range'],
                     ['name' => 'page_count', 'label' => 'Хуудасны тоо', 'type' => 'number'],
                     ['name' => 'retention', 'label' => 'Жагсаалтын зүйлийн дугаар, хадгалах хугацаа', 'type' => 'text'],
                     ['name' => 'section', 'label' => 'Бүлэг', 'type' => 'text'],
@@ -362,14 +362,14 @@ return [
                     ['key' => 'title', 'label' => 'Гарчиг', 'align' => 'left', 'edit' => 'title'],
                     ['key' => 'category', 'label' => 'Ангилал', 'edit' => 'category'],
                     ['key' => 'year', 'label' => 'Он', 'edit' => 'year', 'edit_type' => 'number'],
-                    ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period'],
+                    ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period', 'edit_period_range' => true],
                     ['key' => 'note', 'label' => 'Тэмдэглэл', 'align' => 'left', 'edit' => 'note'],
                 ],
                 'fields' => [
                     ['name' => 'title', 'label' => 'Гарчиг', 'type' => 'text', 'required' => true],
                     ['name' => 'category', 'label' => 'Ангилал', 'type' => 'text'],
                     ['name' => 'year', 'label' => 'Он', 'type' => 'number'],
-                    ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'text'],
+                    ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'period_range'],
                     ['name' => 'description', 'label' => 'Тайлбар', 'type' => 'textarea'],
                     ['name' => 'note', 'label' => 'Тэмдэглэл', 'type' => 'textarea'],
                 ],

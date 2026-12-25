@@ -924,8 +924,12 @@ class ModuleResourceController extends Controller
         } elseif (($field['type'] ?? '') === 'date') {
             $rules[] = 'date';
         } elseif (($field['type'] ?? '') === 'number') {
-            // Зөвхөн тоо — хүний тоо, зардлын хэмжээ гэх мэт.
-            $rules[] = 'numeric';
+            /*
+             * Зөвхөн бүхэл тоо — хуудасны тоо, хүний тоо гэх мэт.
+             * Шинэ мөр нэмэх цонх ч «integer» шалгадаг тул хоёр зам
+             * нэг дүрэмтэй болно.
+             */
+            $rules[] = 'integer';
             $rules[] = 'min:0';
         } else {
             $rules[] = 'string';
@@ -1783,6 +1787,8 @@ class ModuleResourceController extends Controller
                 'index_unit' => (bool) ($column['edit_index_unit'] ?? false),
                 // ХХНЖ-ийн хэргээс сонгох нүд.
                 'case_list' => (bool) ($column['edit_case_list'] ?? false),
+                // Эхлэх, дуусах огноо сонгох нүд.
+                'period_range' => (bool) ($column['edit_period_range'] ?? false),
             ];
         }
 
