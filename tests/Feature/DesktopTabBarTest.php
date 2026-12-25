@@ -58,6 +58,41 @@ class DesktopTabBarTest extends TestCase
         $this->assertStringContainsString('if (! linkedSystems.value.length) {', $layout);
     }
 
+    public function test_цонхны_товчнууд_толгойн_дотор_байна(): void
+    {
+        $main = $this->read('desktop-app/src/main.js');
+        $tabs = $this->read('desktop-app/src/tabs.html');
+        $preload = $this->read('desktop-app/src/preload-tabs.js');
+
+        // Windows-ийн титмийн давхарга биш — өөрсдөө зурна.
+        $this->assertStringContainsString('frame: false,', $main);
+        $this->assertStringNotContainsString('titleBarOverlay: {', $main);
+
+        foreach (['win:minimize', 'win:maximize', 'win:close'] as $channel) {
+            $this->assertStringContainsString("ipcMain.on('".$channel."'", $main);
+            $this->assertStringContainsString($channel, $preload);
+        }
+
+        // Томсгосон үед дүрс нь солигдоно.
+        $this->assertStringContainsString("win.on('maximize', tellMaximized);", $main);
+        $this->assertStringContainsString('body.maximized .winbtn--max .restore', $tabs);
+    }
+
+    public function test_шинэчлэлт_гарсныг_тэмдэг_нь_анхааруулна(): void
+    {
+        $tabs = $this->read('desktop-app/src/tabs.html');
+        $main = $this->read('desktop-app/src/main.js');
+
+        // Улбар шар болж, цэг нь анивчина.
+        $this->assertStringContainsString('.version.fresh', $tabs);
+        $this->assertStringContainsString('@keyframes blink', $tabs);
+        $this->assertStringContainsString("update.classList.add('fresh')", $tabs);
+
+        // Толгой дахин ачаалсан ч анхааруулга алдагдахгүй.
+        $this->assertStringContainsString('let readyVersion', $main);
+        $this->assertStringContainsString("send('tabs:update-ready', readyVersion)", $main);
+    }
+
     public function test_лого_нь_нүүр_хуудас_руу_аваачна(): void
     {
         $this->assertStringContainsString('window.mdTabs.home()', $this->read('desktop-app/src/tabs.html'));

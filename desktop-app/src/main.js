@@ -112,6 +112,9 @@ const BASE_BAR_HEIGHT = 42;
 /** Толгойн нийт өндөр. */
 const barHeight = BASE_BAR_HEIGHT;
 
+/** Татагдаж бэлэн болсон шинэчлэлтийн хувилбар — тэмдэг нь үүнийг харуулна. */
+let readyVersion = '';
+
 /**
  * Хост → нэвтрэх мэдээлэл.
  *
@@ -614,16 +617,14 @@ const createMainWindow = () => {
         backgroundColor: '#164789',
         title: 'Manage Dornogovi',
         /*
-         * Цагаан хүрээ биш — табын мөр нь цонхны толгой болно.
-         * Windows-ийн багасгах/хаах товчнуудыг цэнхэр дэвсгэр дээр зурна.
+         * Хүрээгүй цонх — табын мөр нь цонхны толгой болно.
+         *
+         * Windows-ийн титэм дээрх товчнуудыг (titleBarOverlay) ашиглахаа
+         * больсон: тэдний дэвсгэр нь хавтгай өнгөтэй тул манай мөрийн
+         * өнгөтэй яг таарахгүй, өндөр нь ч зөрдөг байв. Одоо хураах,
+         * томсгох, хаах гурвыг нь толгойн дотор өөрсдөө зурна.
          */
-        titleBarStyle: 'hidden',
-        titleBarOverlay: {
-            color: '#164789',
-            symbolColor: '#e4eef8',
-            // Цонхны товчнууд зөвхөн дээд мөрөнд — хаягийн мөр доор нь.
-            height: 44,
-        },
+        frame: false,
     });
 
     tabBar = new WebContentsView({
@@ -639,6 +640,14 @@ const createMainWindow = () => {
     tabBar.webContents.on('did-finish-load', sendState);
 
     win.on('resize', layout);
+
+    // Томсгох/буцаах товчны дүрс төлөвөө дагана.
+    const tellMaximized = () => {
+        tabBar?.webContents.send('win:maximized', win.isMaximized());
+    };
+
+    win.on('maximize', tellMaximized);
+    win.on('unmaximize', tellMaximized);
     win.on('closed', () => {
         win = null;
         tabs.length = 0;
@@ -728,6 +737,7 @@ if (! app.requestSingleInstanceLock()) {
 
         // Шинэчлэлт бэлэн бол хувилбарын тэмдэг улбар шар болж анхааруулна.
         whenUpdateReady((version) => {
+            readyVersion = version;
             tabBar?.webContents.send('tabs:update-ready', version);
         });
 
@@ -880,4 +890,34 @@ ipcMain.on('tabs:update', () => checkForUpdates(SITE_URL, {
     // Тусдаа цонх нээхгүй — табын мөрөнд богино мэдэгдэл.
     notify: (text) => tabBar?.webContents.send('tabs:notice', text),
 }));
-ipcMain.handle('tabs:version', () => app.getVersion());
+ipcMain.handle('tabs:version', () => {
+    /*
+     * Толгойн мөр дахин ачаалбал анхааруулга нь алдагдахгүй — хүлээж
+     * байгаа шинэчлэлтээ дахин хэлнэ.
+     */
+    if (readyVersion !== '') {
+        setTimeout(() => tabBar?.webContents.send('tabs:update-ready', readyVersion), 50);
+    }
+
+    return app.getVersion();
+});
+
+/* ── Цонхны товчнууд ─────────────────────────────────────────────── */
+
+ipcMain.on('win:minimize', () => win?.minimize());
+
+ipcMain.on('win:maximize', () => {
+    if (! win || win.isDestroyed()) {
+        return;
+    }
+
+    if (win.isMaximized()) {
+        win.unmaximize();
+    } else {
+        win.maximize();
+    }
+});
+
+ipcMain.on('win:close', () => win?.close());
+
+ipcMain.handle('win:is-maximized', () => Boolean(win && ! win.isDestroyed() && win.isMaximized()));

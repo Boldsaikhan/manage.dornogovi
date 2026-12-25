@@ -54,9 +54,7 @@
             align-items: center;
             gap: 8px;
             height: 42px;
-            padding: 0 10px 0 8px;
-            /* Баруун талд Windows-ийн багасгах/хаах товчнууд. */
-            padding-right: 146px;
+            padding: 0 0 0 8px;
         }
 
         .brand {
@@ -214,6 +212,7 @@
             background: var(--orange);
             color: #3b2305;
             font-weight: 700;
+            animation: nudge 2.4s ease-in-out infinite;
         }
 
         .version .pip {
@@ -223,6 +222,67 @@
             background: currentColor;
             opacity: .75;
         }
+
+        .version.fresh .pip {
+            opacity: 1;
+            animation: blink 1.4s ease-in-out infinite;
+        }
+
+        @keyframes nudge {
+            0%, 88%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 66, .55); }
+            94% { box-shadow: 0 0 0 5px rgba(245, 158, 66, 0); }
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .25; }
+        }
+
+        /* ───────── Цонхны товчнууд ───────── */
+
+        .winbtns {
+            flex: none;
+            display: flex;
+            align-items: stretch;
+            align-self: stretch;
+            margin-left: 6px;
+        }
+
+        .winbtn {
+            width: 46px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            background: transparent;
+            color: var(--navy-200);
+            cursor: pointer;
+            transition: background .14s, color .14s;
+        }
+
+        .winbtn:hover {
+            background: rgba(255, 255, 255, .14);
+            color: #fff;
+        }
+
+        .winbtn--close:hover {
+            background: #d6334a;
+            color: #fff;
+        }
+
+        .winbtn svg {
+            width: 11px;
+            height: 11px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.4;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* Томсгосон үед «буцаах» дүрс рүү сольно. */
+        .winbtn--max .restore { display: none; }
+        body.maximized .winbtn--max .expand { display: none; }
+        body.maximized .winbtn--max .restore { display: block; }
 
         /* ───────── Шилжих товч ───────── */
 
@@ -395,6 +455,25 @@
         <div id="tabs"></div>
 
         <button id="update" class="version" title="Шинэчлэлт шалгах"></button>
+
+        <!-- Цонхны товчнууд — толгойтойгоо ижил дэвсгэр дээр. -->
+        <div class="winbtns">
+            <button type="button" class="winbtn" id="win-min" title="Хураах" aria-label="Хураах">
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg>
+            </button>
+            <button type="button" class="winbtn winbtn--max" id="win-max" title="Томсгох" aria-label="Томсгох">
+                <svg class="expand" viewBox="0 0 12 12" aria-hidden="true">
+                    <rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/>
+                </svg>
+                <svg class="restore" viewBox="0 0 12 12" aria-hidden="true">
+                    <rect x="1.5" y="3.5" width="7" height="7" rx="1.4"/>
+                    <path d="M3.9 3.4V2.9A1.4 1.4 0 015.3 1.5h3.9a1.4 1.4 0 011.4 1.4v3.9a1.4 1.4 0 01-1.4 1.4h-.5"/>
+                </svg>
+            </button>
+            <button type="button" class="winbtn winbtn--close" id="win-close" title="Хаах" aria-label="Хаах">
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 2.2l7.6 7.6M9.8 2.2l-7.6 7.6"/></svg>
+            </button>
+        </div>
     </div>
 
     <!-- Хаяг нь хулгана аваачихад л хөвж гарна. -->
@@ -475,6 +554,23 @@
         });
 
         update.addEventListener('click', () => window.mdTabs.checkUpdates());
+
+        /* ── Цонхны товчнууд ────────────────────────────────────── */
+        document.getElementById('win-min').addEventListener('click', () => window.mdTabs.minimize());
+        document.getElementById('win-close').addEventListener('click', () => window.mdTabs.close());
+
+        const maxBtn = document.getElementById('win-max');
+
+        maxBtn.addEventListener('click', () => window.mdTabs.maximize());
+
+        /** Томсгосон эсэхээр дүрс, тайлбарыг нь сольно. */
+        const setMaximized = (value) => {
+            document.body.classList.toggle('maximized', value);
+            maxBtn.title = value ? 'Буцаах' : 'Томсгох';
+        };
+
+        window.mdTabs.onMaximized(setMaximized);
+        window.mdTabs.isMaximized().then(setMaximized);
 
         // Шинэчлэлт татагдаж бэлэн болбол тэмдэг нь улбар шар болно.
         window.mdTabs.onUpdateReady((version) => {
