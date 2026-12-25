@@ -65,6 +65,34 @@ class DesktopBookmarkBarTest extends TestCase
         $this->assertStringNotContainsString('TAB_BAR_HEIGHT', $main);
     }
 
+    public function test_нэг_систем_нэг_табд_нээгдэнэ(): void
+    {
+        $main = $this->read('desktop-app/src/main.js');
+
+        /*
+         * Табын одоогийн хаягтай тулгаж болохгүй — нэвтрэлтийн явцад
+         * хаяг нь өөрчлөгддөг тул ижил хавчуурга хоёр таб нээж,
+         * Keycloak «Cookie олдсонгүй» гэж унадаг.
+         */
+        $this->assertStringContainsString(
+            "tabs.find((tab) => ! tab.home && tab.openedWith === target)",
+            $main,
+        );
+        $this->assertStringNotContainsString(
+            'tabs.find((tab) => tab.view.webContents.getURL() === target)',
+            $main,
+        );
+
+        // Нэвтрэлт явж байхад хоёр дахийг эхлүүлэхгүй.
+        $this->assertStringContainsString('Эхлээд энэ нэвтрэлтээ дуусгана уу.', $main);
+
+        // Нэвтрэлтэд гацсан табыг дахин эхлүүлнэ.
+        $this->assertStringContainsString(
+            "host === SITE_HOST || isSsoHost(host)",
+            $main,
+        );
+    }
+
     public function test_хавчуурга_дарахад_табд_нээгдэнэ(): void
     {
         $this->assertStringContainsString("ipcMain.on('tabs:open'", $this->read('desktop-app/src/main.js'));
