@@ -45,7 +45,7 @@
             pointer-events: none;
         }
 
-        button, .tab, .brand, .address { -webkit-app-region: no-drag; }
+        button, .tab, .brand, .link { -webkit-app-region: no-drag; }
 
         /* ───────── Дээд мөр: лого, табууд, хувилбар ───────── */
 
@@ -224,17 +224,10 @@
             opacity: .75;
         }
 
-        /* ───────── Доод мөр: шилжих товч, хаяг ───────── */
-
-        .row--address {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            height: 32px;
-            padding: 0 10px 6px;
-        }
+        /* ───────── Шилжих товч ───────── */
 
         .nav {
+            flex: none;
             display: flex;
             align-items: center;
             gap: 1px;
@@ -270,58 +263,82 @@
             stroke-linejoin: round;
         }
 
-        .address {
-            flex: 1;
-            min-width: 0;
-            height: 26px;
+        .divider {
+            flex: none;
+            width: 1px;
+            height: 18px;
+            margin: 0 3px;
+            background: rgba(255, 255, 255, .16);
+        }
+
+        /*
+         * ───────── Хаяг: хулгана аваачихад л гарна ─────────
+         *
+         * Хөтчийн статусын мөр шиг доод зүүн буланд хөвж гарна. Байнга
+         * зай эзлэхгүй тул толгой нь товч, цэвэрхэн болно.
+         */
+        .link {
+            position: fixed;
+            /*
+             * Баруун доод булан — хавчуургууд зүүнээс эхэлдэг тул
+             * тэднийг халхлахгүй.
+             */
+            right: 10px;
+            bottom: 4px;
+            max-width: 62%;
             display: flex;
             align-items: center;
             gap: 7px;
+            height: 24px;
             padding: 0 6px 0 10px;
-            border: 1px solid rgba(255, 255, 255, .08);
+            border: 1px solid rgba(255, 255, 255, .12);
             border-radius: 8px;
-            background: rgba(0, 0, 0, .18);
+            background: rgba(10, 26, 50, .96);
             color: var(--navy-100);
             font-size: 11.5px;
-            cursor: default;
-            transition: border-color .16s, background .16s;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+            opacity: 0;
+            transform: translateY(4px);
+            transition: opacity .14s, transform .14s;
+            pointer-events: none;
+            -webkit-app-region: no-drag;
         }
 
-        .address:hover {
-            border-color: rgba(255, 255, 255, .2);
-            background: rgba(0, 0, 0, .24);
+        .link.show {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
         }
 
-        .address .scheme {
+        .link .scheme {
             flex: none;
             font-size: 10px;
-            opacity: .7;
+            opacity: .75;
         }
 
-        .address .path {
+        .link .path {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
             user-select: text;
         }
 
-        .address .copy {
+        .link .copy {
             flex: none;
-            margin-left: auto;
-            height: 19px;
-            padding: 0 9px;
+            height: 18px;
+            padding: 0 8px;
             border: 0;
-            border-radius: 6px;
-            background: transparent;
-            color: var(--navy-300);
+            border-radius: 5px;
+            background: rgba(255, 255, 255, .1);
+            color: var(--navy-200);
             font: inherit;
             font-size: 10.5px;
             cursor: pointer;
             transition: background .14s, color .14s;
         }
 
-        .address .copy:hover {
-            background: rgba(255, 255, 255, .18);
+        .link .copy:hover {
+            background: rgba(255, 255, 255, .24);
             color: #fff;
         }
 
@@ -405,7 +422,7 @@
 
         .notice {
             position: fixed;
-            top: 44px;
+            top: 46px;
             right: 12px;
             max-width: 340px;
             padding: 5px 12px;
@@ -437,12 +454,6 @@
             <span>Manage</span>
         </button>
 
-        <div id="tabs"></div>
-
-        <button id="update" class="version" title="Шинэчлэлт шалгах"></button>
-    </div>
-
-    <div class="row row--address">
         <div class="nav">
             <button id="back" title="Буцах" aria-label="Буцах" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
@@ -455,15 +466,22 @@
             </button>
         </div>
 
-        <div class="address" title="Одоогийн хаяг">
-            <span class="scheme" id="lock">&#128274;</span>
-            <span class="path" id="url">—</span>
-            <button type="button" class="copy" id="copy">Хуулах</button>
-        </div>
+        <span class="divider"></span>
+
+        <div id="tabs"></div>
+
+        <button id="update" class="version" title="Шинэчлэлт шалгах"></button>
     </div>
 
     <div class="row row--marks" id="marks">
         <span class="caption">Холбосон системүүд</span>
+    </div>
+
+    <!-- Хаяг нь хулгана аваачихад л хөвж гарна. -->
+    <div class="link" id="link">
+        <span class="scheme" id="lock">&#128274;</span>
+        <span class="path" id="url">—</span>
+        <button type="button" class="copy" id="copy">Хуулах</button>
     </div>
 
     <div class="notice" id="notice"></div>
@@ -473,6 +491,64 @@
         const back = document.getElementById('back');
         const forward = document.getElementById('forward');
         const update = document.getElementById('update');
+
+        /* ── Хаягийг хулганаар гаргах ──────────────────────────────
+         *
+         * Хөтчийн статусын мөр шиг: таб, хавчуурга, лого дээр хулгана
+         * аваачихад тухайн холбоос доод зүүн буланд хөвж гарна. Бичээс
+         * дээрээ хулганаа аваачвал хэвээр үлдэх тул «Хуулах» дарагдана.
+         */
+        const link = document.getElementById('link');
+        const copy = document.getElementById('copy');
+
+        /** Яг одоо юуны холбоосыг харуулж байна. */
+        let shownUrl = '';
+        let hideTimer = null;
+
+        const showLink = (url) => {
+            if (! url) {
+                return;
+            }
+
+            clearTimeout(hideTimer);
+            shownUrl = url;
+
+            const field = document.getElementById('url');
+            const lock = document.getElementById('lock');
+
+            field.textContent = url;
+            lock.textContent = url.startsWith('https:') ? '🔒' : '\u26A0';
+            link.classList.add('show');
+            copy.textContent = 'Хуулах';
+        };
+
+        // Хулгана холдмогц шууд биш, бага зэрэг саатуулж нуух —
+        // бичээс рүүгээ хулганаа аваачих зай өгнө.
+        const hideLink = () => {
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(() => link.classList.remove('show'), 260);
+        };
+
+        link.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+        link.addEventListener('mouseleave', hideLink);
+
+        /** Холбоос харуулах элементийг бүртгэнэ. */
+        const watchLink = (node, url) => {
+            node.addEventListener('mouseenter', () => showLink(typeof url === 'function' ? url() : url));
+            node.addEventListener('mouseleave', hideLink);
+        };
+
+        watchLink(document.getElementById('brand'), 'https://manage.dornogovi.gov.mn');
+
+        copy.addEventListener('click', () => {
+            if (! shownUrl) {
+                return;
+            }
+
+            navigator.clipboard.writeText(shownUrl)
+                .then(() => { copy.textContent = 'Хуулсан'; })
+                .catch(() => { copy.textContent = 'Чадсангүй'; });
+        });
 
         window.mdTabs.version().then((version) => {
             update.textContent = `v${version}`;
@@ -513,7 +589,6 @@
         window.mdTabs.onState((state) => {
             back.disabled = ! state.canGoBack;
             forward.disabled = ! state.canGoForward;
-            showUrl(state.url);
             list.replaceChildren(...state.tabs.map(build));
             showMarks(state.bookmarks || []);
         });
@@ -539,8 +614,9 @@
 
             node.type = 'button';
             node.className = 'mark';
-            node.title = item.name;
+            node.title = `${item.name}\n${item.url}`;
             node.addEventListener('click', () => window.mdTabs.open(item.url));
+            watchLink(node, item.url);
 
             const name = document.createElement('span');
 
@@ -575,39 +651,13 @@
             return svg;
         }
 
-        let currentUrl = '';
-
-        function showUrl(url) {
-            currentUrl = url || '';
-
-            const field = document.getElementById('url');
-            const lock = document.getElementById('lock');
-
-            if (! currentUrl) {
-                field.textContent = '—';
-                lock.textContent = '';
-
-                return;
-            }
-
-            field.textContent = currentUrl;
-            field.title = currentUrl;
-            // Нууцлалтай холболт эсэхийг түгжээгээр харуулна.
-            lock.textContent = currentUrl.startsWith('https:') ? '🔒' : '\u26A0';
-        }
-
-        document.getElementById('copy').addEventListener('click', () => {
-            if (currentUrl) {
-                navigator.clipboard.writeText(currentUrl).catch(() => {});
-            }
-        });
-
         function build(tab) {
             const node = document.createElement('div');
 
             node.className = tab.active ? 'tab active' : 'tab';
-            node.title = tab.title;
+            node.title = tab.url ? `${tab.title}\n${tab.url}` : tab.title;
             node.addEventListener('click', () => window.mdTabs.activate(tab.id));
+            watchLink(node, tab.url);
 
             const mark = tab.icon ? document.createElement('img') : document.createElement('span');
 

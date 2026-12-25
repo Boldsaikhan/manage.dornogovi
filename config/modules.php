@@ -143,7 +143,7 @@ return [
         ],
         [
             'key' => 'time_registry',
-            'label' => 'Цаг бүртгэл',
+            'label' => 'Цаг ашиглалт',
             'route' => 'time-registry.index',
             'group' => 'hr',
             'icon' => 'clock',
