@@ -269,6 +269,11 @@ Route::middleware('auth')->group(function () {
     // Хадгаламжийн нэгжийн гарчгийг ХХНЖ-ийн хэргээс сонгох.
     Route::get('/modules/{module}/case-list', [ModuleResourceController::class, 'caseList'])
         ->name('modules.case-list');
+    // Хийсэн үйлдлээ буцаах, дахин хийх.
+    Route::post('/modules/{module}/undo', [ModuleResourceController::class, 'undo'])
+        ->name('modules.undo');
+    Route::post('/modules/{module}/redo', [ModuleResourceController::class, 'redo'])
+        ->name('modules.redo');
     Route::get('/modules/{module}/export', [ModuleResourceController::class, 'export'])
         ->name('modules.export');
     Route::post('/modules/{module}/import/preview', [ModuleResourceController::class, 'importPreview'])

@@ -379,6 +379,8 @@ return [
         'on_create' => 'attach_creator',
         'blank_row' => true,
         'file_export' => true,
+        // Хийсэн үйлдлийг харах, буцаах боломж.
+        'audit_log' => true,
     ],
     'doc_standards' => [
         'model' => App\Models\DocumentStandard::class,

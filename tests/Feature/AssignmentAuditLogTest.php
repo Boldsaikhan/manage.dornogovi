@@ -55,7 +55,8 @@ class AssignmentAuditLogTest extends TestCase
 
         // Хуучин, шинэ утга хоёулаа харагдана.
         $this->assertSame(
-            ['from' => 'Улаанбаатар', 'to' => 'Дархан'],
+            // «field» нь буцаахад хэрэгтэй — аль баганыг сэргээхийг заана.
+            ['field' => 'destination', 'from' => 'Улаанбаатар', 'to' => 'Дархан'],
             $logs[0]['changes']['Очих газар'],
         );
     }
