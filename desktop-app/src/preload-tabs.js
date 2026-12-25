@@ -17,8 +17,6 @@ contextBridge.exposeInMainWorld('mdTabs', {
     reload: () => ipcRenderer.send('tabs:reload'),
     // Лого дарахад нүүр хуудас руу.
     home: () => ipcRenderer.send('tabs:home'),
-    // Хавчуурга дарахад шинэ табд нээнэ.
-    open: (url) => ipcRenderer.send('tabs:open', url),
     checkUpdates: () => ipcRenderer.send('tabs:update'),
     onNotice: (callback) => {
         ipcRenderer.on('tabs:notice', (event, text) => callback(text));
