@@ -288,10 +288,16 @@ class UserAccessController extends Controller
             );
 
             if (! $created) {
+                // Яг аль талбар нь болоогүйг хэлнэ — таамаглуулахгүй.
+                $missing = \App\Support\PersonName::isPerson((string) $entry->person_name)
+                    ? 'гар утасны дугаар нь'
+                    : 'овог нэр нь';
+
                 return back()->withErrors([
                     'login' => sprintf(
-                        '«%s»-д бүртгэл үүсгэж чадсангүй. Хүний нэр, гар утас нь бүрэн эсэхийг шалгана уу.',
+                        '«%s»-д бүртгэл үүсгэж чадсангүй — %s дутуу байна. Утасны жагсаалтын мөрийг нь засаад дахин оролдоно уу.',
                         $entry->person_name,
+                        $missing,
                     ),
                 ]);
             }

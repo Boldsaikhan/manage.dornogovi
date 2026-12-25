@@ -188,15 +188,27 @@ class PersonName
         return $name !== '' && self::looksLikePerson($name);
     }
 
+    /** Монгол тийн ялгалын түгээмэл дагавар — «сум», «сумын», «сумд» бүгдийг таних. */
+    private const CASE_SUFFIXES = 'ийн|ын|ний|ны|ууд|үүд|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|той|тэй|ийг|ыг|руу|рүү|ад|ид|од|өд|н|д|т';
+
     /**
-     * Албан тушаал, байгууллагын нэрийг богиносгохгүй.
+     * Албан тушаалын үгийг ЗӨВХӨН бүтэн үг байхад нь таних.
+     *
+     * «Сайншанд сум» нь байгууллага, харин «Сумъяа» бол хүний нэр.
+     * Мөн «Энхтөвшин» дотор «төв» байгаа ч нэр хэвээр үлдэнэ.
      */
+    private static function positionPattern(string $word): string
+    {
+        return '/(?<![\p{L}\-])'.preg_quote($word, '/').'(?:'.self::CASE_SUFFIXES.')?(?![\p{L}\-])/u';
+    }
+
+    /** Албан тушаал, байгууллагын нэрийг богиносгохгүй. */
     private static function looksLikePerson(string $value): bool
     {
         $lower = mb_strtolower($value);
 
         foreach (self::POSITION_WORDS as $word) {
-            if (str_contains($lower, $word)) {
+            if (preg_match(self::positionPattern($word), $lower)) {
                 return false;
             }
         }
