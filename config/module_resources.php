@@ -289,13 +289,14 @@ return [
         ],
         'row_number' => 'Д/д',
         'columns' => [
-            ['key' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'align' => 'left', 'edit' => 'title'],
+            // Гарчгийг ХХНЖ-ийн хэргүүдээс сонгоно.
+            ['key' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'align' => 'left', 'edit' => 'title', 'edit_case_list' => true],
             ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period'],
             ['key' => 'page_count', 'label' => 'Хуудасны тоо', 'edit' => 'page_count', 'edit_type' => 'number'],
             ['key' => 'note', 'label' => 'Тэмдэглэл', 'align' => 'left', 'edit' => 'note'],
         ],
         'fields' => [
-            ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'textarea', 'required' => true],
+            ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'archive_case_list', 'required' => true],
             ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'text'],
             ['name' => 'page_count', 'label' => 'Хуудасны тоо', 'type' => 'number'],
             ['name' => 'section', 'label' => 'Бүлэг', 'type' => 'text'],
@@ -305,14 +306,18 @@ return [
             // Түр хадгалах — жагсаалтын зүйлийн дугаар, хадгалах хугацаа нэмэгдэнэ.
             'tur' => [
                 'columns' => [
-                    ['key' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'align' => 'left', 'edit' => 'title'],
+                    /*
+                     * Гарчгийг ХХНЖ-ээс сонгоход жагсаалтын зүйлийн
+                     * дугаар, хадгалах хугацаа нь хамт бичигдэнэ.
+                     */
+                    ['key' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'align' => 'left', 'edit' => 'title', 'edit_case_list' => true],
                     ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period'],
                     ['key' => 'page_count', 'label' => 'Хуудасны тоо', 'edit' => 'page_count', 'edit_type' => 'number'],
                     ['key' => 'retention', 'label' => 'Жагсаалтын зүйлийн дугаар, хадгалах хугацаа', 'align' => 'left', 'edit' => 'retention'],
                     ['key' => 'note', 'label' => 'Тэмдэглэл', 'align' => 'left', 'edit' => 'note'],
                 ],
                 'fields' => [
-                    ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'textarea', 'required' => true],
+                    ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'archive_case_list', 'required' => true],
                     ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'text'],
                     ['name' => 'page_count', 'label' => 'Хуудасны тоо', 'type' => 'number'],
                     ['name' => 'retention', 'label' => 'Жагсаалтын зүйлийн дугаар, хадгалах хугацаа', 'type' => 'text'],

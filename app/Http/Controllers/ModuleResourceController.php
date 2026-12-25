@@ -213,6 +213,14 @@ class ModuleResourceController extends Controller
                 $meta['index_units'] = ArchiveCaseIndex::options();
             }
 
+            // Байнгын, түр хадгалах нэгжийн гарчгийг ХХНЖ-ээс сонгоно.
+            if ($columns->contains(fn (array $column) => ! empty($column['edit_case_list']))) {
+                $meta['case_list_url'] = route('modules.case-list', [
+                    'module' => $module,
+                    'scope' => $activeScope,
+                ]);
+            }
+
             return $meta;
         }
 
@@ -693,6 +701,101 @@ class ModuleResourceController extends Controller
     }
 
     /**
+     * ХХНЖ-ийн хэргүүдээс хайна.
+     *
+     * Байнгын, түр хадгалах хадгаламжийн нэгжийг ХХНЖ дээр бүртгэсэн
+     * хэргээс үүсгэдэг тул гарчгийг нь тэндээс сонгоно.
+     *
+     * Эрх: модулийг харах эрхтэй байхаас гадна «хамааралтай» эрхтэй
+     * хүнд зөвхөн өөрийнх нь хариуцах хэргүүд харагдана.
+     */
+    public function caseList(Request $request, string $module): JsonResponse
+    {
+        $config = $this->configFor($module);
+        $this->authorizeModule($request, $module);
+
+        $hasPicker = collect($this->allColumns($config))
+            ->contains(fn (array $column) => ! empty($column['edit_case_list']));
+
+        abort_unless($hasPicker, 404);
+
+        $term = trim((string) $request->query('q', ''));
+        $scope = (string) $request->query('scope', '');
+
+        $query = $config['model']::query()
+            ->where('scope', 'hhnj')
+            ->when($term !== '', fn ($q) => $q->where(function ($q) use ($term) {
+                $q->where('title', 'like', '%'.$term.'%')
+                    ->orWhere('index_code', 'like', $term.'%')
+                    ->orWhere('retention', 'like', '%'.$term.'%');
+            }));
+
+        ModuleOwnScope::apply($query, $request->user(), $module);
+
+        $rows = $query->orderBy('index_code')->get();
+
+        /*
+         * Табдаа тохирох хэргийг нь урьдчилж шүүнэ: байнгын хэсэгт
+         * «байнга» хадгалах, түр хэсэгт хугацаатай хэрэг. «all=1»
+         * бол бүгдийг нь харуулна.
+         *
+         * Том, жижиг үсгийг нь ялгахгүйн тулд (өгөгдөлд «Байнга»,
+         * «байнга» хоёул бий) SQL биш PHP дээр шүүв — кирилл үсгийг
+         * SQLite-ийн LIKE нь зөв харьцуулдаггүй.
+         */
+        if (! $request->boolean('all') && in_array($scope, ['bainga', 'tur'], true)) {
+            $forever = fn ($row) => mb_stripos((string) $row->retention, 'байнга') !== false
+                || mb_stripos((string) $row->retention_digital, 'байнга') !== false;
+
+            $rows = $rows->filter(fn ($row) => $scope === 'bainga' ? $forever($row) : ! $forever($row));
+        }
+
+        $rows = $rows->take(40)->values();
+
+        return response()->json([
+            'total' => $rows->count(),
+            'rows' => $rows->map(fn ($row) => [
+                'value' => 'ХХНЖ#'.$row->getKey(),
+                'code' => $row->index_code ?: '—',
+                'title' => $row->title,
+                'section' => $row->responsible,
+                'paper' => $row->retention,
+                'digital' => $row->retention_digital,
+            ])->all(),
+        ]);
+    }
+
+    /**
+     * ХХНЖ-ээс сонгосон хэргийг гарчиг, хадгалах хугацаа болгон задална.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function applyCaseList(array $values, string $name, string $raw, array $config): array
+    {
+        if (! preg_match('/^ХХНЖ#(\d+)$/u', trim($raw), $m)) {
+            return $values;
+        }
+
+        $case = $config['model']::query()->where('scope', 'hhnj')->find((int) $m[1]);
+
+        if (! $case) {
+            $values[$name] = null;
+
+            return $values;
+        }
+
+        $values[$name] = $case->title;
+
+        // «Жагсаалтын зүйлийн дугаар, хадгалах хугацаа» багана байвал нөхнө.
+        if (filled($case->retention)) {
+            $values['retention'] = $case->retention;
+        }
+
+        return $values;
+    }
+
+    /**
      * Шинэ мөр нэмэх цонхны ҮЖ, индексийн сонголтыг задална.
      *
      * Хүснэгтийн нүдтэй ижил дүрэм: ҮЖ-ээс сонгосон бол хадгалах
@@ -713,6 +816,10 @@ class ModuleResourceController extends Controller
 
             if ($type === 'archive_case_catalog') {
                 $data = $this->applyCaseCatalog($data, $name, (string) ($data[$name] ?? ''));
+            }
+
+            if ($type === 'archive_case_list') {
+                $data = $this->applyCaseList($data, $name, (string) ($data[$name] ?? ''), $config);
             }
 
             if ($type === 'archive_index_unit' && ArchiveCaseIndex::isUnit((string) ($data[$name] ?? ''))) {
@@ -837,6 +944,14 @@ class ModuleResourceController extends Controller
          */
         if (! empty($column['edit_catalog'])) {
             $values = $this->applyCaseCatalog($values, $name, (string) ($data['value'] ?? ''));
+        }
+
+        /*
+         * Байнгын, түр хадгалах нэгжийн гарчгийг ХХНЖ-ээс сонгосон бол
+         * жагсаалтын зүйлийн дугаар, хадгалах хугацаа нь хамт орно.
+         */
+        if (! empty($column['edit_case_list'])) {
+            $values = $this->applyCaseList($values, $name, (string) ($data['value'] ?? ''), $config);
         }
 
         /*
@@ -1666,6 +1781,8 @@ class ModuleResourceController extends Controller
                 'catalog' => (bool) ($column['edit_catalog'] ?? false),
                 // Нэгжийн индексээс сонгох нүд.
                 'index_unit' => (bool) ($column['edit_index_unit'] ?? false),
+                // ХХНЖ-ийн хэргээс сонгох нүд.
+                'case_list' => (bool) ($column['edit_case_list'] ?? false),
             ];
         }
 
