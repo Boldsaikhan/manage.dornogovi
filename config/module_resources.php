@@ -323,8 +323,13 @@ return [
             // Хэрэг хөтлөх нэрийн жагсаалт — индекс, хадгалах хугацаа, хариуцагч.
             'hhnj' => [
                 'columns' => [
-                    ['key' => 'index_code', 'label' => 'Хэргийн индекс', 'edit' => 'index_code'],
-                    ['key' => 'title', 'label' => 'Хэргийн агуулга, гарчиг', 'align' => 'left', 'edit' => 'title'],
+                    // Нэгжийн индексийг сонгоход дараагийн сул дугаар нь өөрөө тавигдана.
+                    ['key' => 'index_code', 'label' => 'Хэргийн индекс', 'edit' => 'index_code', 'edit_index_unit' => true],
+                    /*
+                     * Гарчгийг ҮЖ-ээс сонгоно — сонгоход хадгалах
+                     * хугацаа (цаас, цахим) нь өөрөө бичигдэнэ.
+                     */
+                    ['key' => 'title', 'label' => 'Хэргийн агуулга, гарчиг', 'align' => 'left', 'edit' => 'title', 'edit_catalog' => true],
                     ['key' => 'retention', 'label' => 'Хадгалах хугацаа — цаас', 'edit' => 'retention'],
                     ['key' => 'retention_digital', 'label' => 'Хадгалах хугацаа — цахим', 'edit' => 'retention_digital'],
                     // Хэргийг архивт шилжүүлэх хугацаа — «2027 он», «2027.01.15» гэх мэт.
@@ -335,8 +340,8 @@ return [
                     ['key' => 'note', 'label' => 'Тайлбар', 'align' => 'left', 'edit' => 'note'],
                 ],
                 'fields' => [
-                    ['name' => 'index_code', 'label' => 'Хэргийн индекс', 'type' => 'text'],
-                    ['name' => 'title', 'label' => 'Хэргийн агуулга, гарчиг', 'type' => 'textarea', 'required' => true],
+                    ['name' => 'index_code', 'label' => 'Хэргийн индекс', 'type' => 'archive_index_unit'],
+                    ['name' => 'title', 'label' => 'Хэргийн агуулга, гарчиг', 'type' => 'archive_case_catalog', 'required' => true],
                     ['name' => 'retention', 'label' => 'Хадгалах хугацаа — цаас', 'type' => 'text'],
                     ['name' => 'retention_digital', 'label' => 'Хадгалах хугацаа — цахим', 'type' => 'text'],
                     ['name' => 'archive_due', 'label' => 'Архивлах хугацаа', 'type' => 'date'],

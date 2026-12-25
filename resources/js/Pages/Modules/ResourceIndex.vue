@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Modal from '@/Components/Modal.vue';
 import InputError from '@/Components/InputError.vue';
 import AssignmentSheetForm from '@/Components/AssignmentSheetForm.vue';
+import CaseCatalogPicker from '@/Components/CaseCatalogPicker.vue';
 import SheetCell from '@/Components/SheetCell.vue';
 import TableScrollViewport from '@/Components/TableScrollViewport.vue';
 import YmdDateInput from '@/Components/YmdDateInput.vue';
@@ -602,6 +603,39 @@ const toggleRowEdit = (row) => {
 };
 
 const isInlineCell = (row, key) => rowEditing(row) && !! inlineFor(key);
+
+/*
+ * ҮЖ-ийн сонголт — аль мөрийн аль нүдэнд сонгож байгааг цээжилнэ.
+ * «form» нь шинэ мөр нэмэх цонхны талбар.
+ */
+const catalogTarget = ref(null);
+
+const openCatalog = (target) => {
+    if (! props.formMeta?.case_catalog_url) { return; }
+    catalogTarget.value = target;
+};
+
+const pickCatalog = (entry) => {
+    const target = catalogTarget.value;
+    catalogTarget.value = null;
+
+    if (! target || ! entry?.value) { return; }
+
+    if (target.form) {
+        /*
+         * Цонхонд гарчгийг нь уншигдахаар бичнэ. Хадгалахад сервер
+         * яг ийм гарчигтай зүйлийг лавлахаас олоод хугацааг нь нөхнө.
+         */
+        form[target.field] = entry.title;
+
+        return;
+    }
+
+    saveInline(target.row, target.key, entry.value);
+};
+
+/** Нэгжийн индексийн сонголт: [{ value, label, hint }] */
+const indexUnits = computed(() => props.formMeta?.index_units ?? []);
 
 const saveInline = (row, key, value) => {
     const field = inlineFor(key)?.field;
@@ -1212,6 +1246,38 @@ const destroyRow = (id) => {
                                         </option>
                                     </select>
                                     <SheetCell
+                                        v-else-if="inlineFor(col.key).index_unit"
+                                        :model-value="editValue(row, col.key)"
+                                        :options="indexUnits"
+                                        :simple="true"
+                                        :creatable="true"
+                                        align="center"
+                                        placeholder="Нэгж сонгох эсвэл бичих"
+                                        empty-label="—"
+                                        @commit="(v) => saveInline(row, col.key, v)"
+                                    />
+                                    <span
+                                        v-else-if="inlineFor(col.key).catalog"
+                                        class="flex items-start gap-1"
+                                    >
+                                        <SheetCell
+                                            class="min-w-0 flex-1"
+                                            :model-value="editValue(row, col.key)"
+                                            :multiline="true"
+                                            align="left"
+                                            empty-label="—"
+                                            @commit="(v) => saveInline(row, col.key, v)"
+                                        />
+                                        <button
+                                            type="button"
+                                            class="ui-icon-btn shrink-0"
+                                            title="Үлгэрчилсэн жагсаалтаас сонгох"
+                                            @click.stop="openCatalog({ row, key: col.key })"
+                                        >
+                                            <span class="text-[10px] font-bold">ҮЖ</span>
+                                        </button>
+                                    </span>
+                                    <SheetCell
                                         v-else
                                         :model-value="editValue(row, col.key)"
                                         :type="inlineFor(col.key).type === 'date' ? 'date'
@@ -1587,6 +1653,30 @@ const destroyRow = (id) => {
                                 ? 'Энэ хамрах хүрээнд бүртгэлгүй — гараар бичнэ'
                                 : 'Утасны жагсаалт хоосон байна'"
                         />
+                        <div v-else-if="field.type === 'archive_case_catalog'" class="flex items-start gap-2">
+                            <textarea
+                                v-model="form[field.name]"
+                                rows="2"
+                                class="ui-input"
+                            />
+                            <button
+                                type="button"
+                                class="ui-btn-ghost shrink-0 whitespace-nowrap"
+                                @click="openCatalog({ form: true, field: field.name })"
+                            >
+                                ҮЖ-ээс сонгох
+                            </button>
+                        </div>
+                        <select
+                            v-else-if="field.type === 'archive_index_unit'"
+                            v-model="form[field.name]"
+                            class="ui-input"
+                        >
+                            <option value="">— нэгж сонгох —</option>
+                            <option v-for="unit in indexUnits" :key="unit.value" :value="unit.value">
+                                {{ unit.value }} — {{ unit.hint }}
+                            </option>
+                        </select>
                         <textarea
                             v-else-if="field.type === 'textarea'"
                             v-model="form[field.name]"
@@ -1650,5 +1740,11 @@ const destroyRow = (id) => {
                 </div>
             </form>
         </Modal>
-    </AuthenticatedLayout>
+        <CaseCatalogPicker
+        :show="!! catalogTarget"
+        :url="formMeta?.case_catalog_url ?? ''"
+        @close="catalogTarget = null"
+        @pick="pickCatalog"
+    />
+</AuthenticatedLayout>
 </template>

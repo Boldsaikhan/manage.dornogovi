@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ArchiveCaseCatalog;
 use App\Models\AuditLog;
 use App\Models\PhoneDirectoryEntry;
 use App\Models\RegulationCategory;
+use App\Support\ArchiveCaseIndex;
 use App\Support\AssignmentSheet;
 use App\Support\AssignmentRegisterImporter;
 use App\Support\DocxTableWriter;
@@ -169,7 +171,7 @@ class ModuleResourceController extends Controller
                 : [],
             // Тусгай маягттай модуль (жишээ нь томилолтын удирдамж) — A4 хэлбэрээр бөглөнө.
             'formLayout' => $config['form_layout'] ?? null,
-            'formMeta' => $this->formMeta($config, $activeScope),
+            'formMeta' => $this->formMeta($config, $activeScope, $module),
             // Гадаад эх сурвалж руу шууд очих холбоос (жишээ нь legalinfo.mn).
             'externalLink' => $config['external_link'] ?? null,
             'canManage' => ModuleAccess::canEdit($request->user(), $module),
@@ -184,19 +186,34 @@ class ModuleResourceController extends Controller
      * Идэвхтэй таб (батлах албан тушаалтан) солигдоход «БАТЛАВ» толгой,
      * гарын үсэг зурах хүний нэр хамт өөрчлөгдөнө.
      */
-    private function formMeta(array $config, string $activeScope): array
+    private function formMeta(array $config, string $activeScope, string $module = ''): array
     {
         if (($config['form_layout'] ?? null) !== 'assignment_sheet') {
             /*
              * Маягтгүй бүртгэл ч нэрийн нүдэнд сонголт гаргана —
              * «edit_people» багана байвал утасны жагсаалтыг дамжуулна.
              */
-            $needsPeople = collect($config['columns'] ?? [])
-                ->contains(fn (array $column) => ! empty($column['edit_people']));
+            $columns = collect($this->allColumns($config));
 
-            return $needsPeople
-                ? ['people' => PhoneDirectoryEntry::peopleOptions()]
-                : [];
+            $meta = [];
+
+            if ($columns->contains(fn (array $column) => ! empty($column['edit_people']))) {
+                $meta['people'] = PhoneDirectoryEntry::peopleOptions();
+            }
+
+            /*
+             * ҮЖ-ийн лавлах 2400 гаруй зүйлтэй тул бүгдийг нь хуудастай
+             * хамт илгээхгүй — хайх хаягийг нь өгөөд, бичих үед нь татна.
+             */
+            if ($columns->contains(fn (array $column) => ! empty($column['edit_catalog']))) {
+                $meta['case_catalog_url'] = route('modules.case-catalog', ['module' => $module]);
+            }
+
+            if ($columns->contains(fn (array $column) => ! empty($column['edit_index_unit']))) {
+                $meta['index_units'] = ArchiveCaseIndex::options();
+            }
+
+            return $meta;
         }
 
         return [
@@ -517,6 +534,7 @@ class ModuleResourceController extends Controller
         ModuleOwnScope::assertCanCreate($request->user(), $module, $data);
         $data = $this->applyCreateHooks($request, $config, $data);
         $data = $this->normalizeDecreeData($config, $data);
+        $data = $this->applyCasePickers($config, $data, (string) ($data['scope'] ?? 'hhnj'));
         $data = $this->storeUploadedFiles($request, $config, $data);
 
         if (collect($config['fields'])->contains(fn (array $f) => ($f['name'] ?? '') === 'published_at')
@@ -634,6 +652,124 @@ class ModuleResourceController extends Controller
     }
 
     /**
+     * ҮЖ-ийн лавлахаас хайна.
+     *
+     * Лавлах нь 2400 гаруй зүйлтэй тул бүгдийг нь нэг дор илгээхгүй —
+     * бичсэн үгээр нь шүүж, эхний 40-ийг буцаана.
+     *
+     * Эрх: тухайн модулийг харах эрхтэй, мөн ҮЖ-ээс сонгодог багана
+     * тохируулсан модуль дээр л ажиллана.
+     */
+    public function caseCatalog(Request $request, string $module): JsonResponse
+    {
+        $config = $this->configFor($module);
+        $this->authorizeModule($request, $module);
+
+        $hasCatalog = collect($this->allColumns($config))
+            ->contains(fn (array $column) => ! empty($column['edit_catalog']));
+
+        abort_unless($hasCatalog, 404);
+
+        $term = trim((string) $request->query('q', ''));
+
+        $rows = ArchiveCaseCatalog::query()
+            ->search($term)
+            ->orderBy('sort_order')
+            ->limit(40)
+            ->get();
+
+        return response()->json([
+            'total' => ArchiveCaseCatalog::query()->search($term)->count(),
+            'rows' => $rows->map(fn (ArchiveCaseCatalog $row) => [
+                'value' => 'ҮЖ#'.$row->id,
+                'code' => $row->code(),
+                'title' => $row->title,
+                'section' => $row->section,
+                'paper' => $row->retention_paper,
+                'digital' => $row->retention_digital,
+                'note' => $row->note,
+            ])->all(),
+        ]);
+    }
+
+    /**
+     * Шинэ мөр нэмэх цонхны ҮЖ, индексийн сонголтыг задална.
+     *
+     * Хүснэгтийн нүдтэй ижил дүрэм: ҮЖ-ээс сонгосон бол хадгалах
+     * хугацаа нь хамт бичигдэнэ, нэгж сонгосон бол дугаар нь нэмэгдэнэ.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applyCasePickers(array $config, array $data, string $scope): array
+    {
+        foreach ($config['fields'] ?? [] as $field) {
+            $name = (string) ($field['name'] ?? '');
+            $type = (string) ($field['type'] ?? '');
+
+            if ($name === '' || ! array_key_exists($name, $data)) {
+                continue;
+            }
+
+            if ($type === 'archive_case_catalog') {
+                $data = $this->applyCaseCatalog($data, $name, (string) ($data[$name] ?? ''));
+            }
+
+            if ($type === 'archive_index_unit' && ArchiveCaseIndex::isUnit((string) ($data[$name] ?? ''))) {
+                $data[$name] = ArchiveCaseIndex::nextCode((string) $data[$name], $scope);
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * ҮЖ-ээс сонгосон зүйлийг гарчиг, хадгалах хугацаа болгон задална.
+     *
+     * Сонголтын утга «ҮЖ#12» хэлбэртэй ирнэ. Таарахгүй бол (хэрэглэгч
+     * гараараа бичсэн) юу ч өөрчлөхгүй — бичсэн нь хэвээр хадгалагдана.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function applyCaseCatalog(array $values, string $name, string $raw): array
+    {
+        $raw = trim($raw);
+
+        if (preg_match('/^ҮЖ#(\d+)$/u', $raw, $m)) {
+            $entry = ArchiveCaseCatalog::query()->find((int) $m[1]);
+        } elseif ($raw !== '') {
+            /*
+             * Цонхонд гарчгийг нь бүтнээр нь бичсэн бол (сонгосон, эсвэл
+             * жагсаалтаас хуулсан) мөн нь таарвал хугацааг нь нөхнө.
+             */
+            $entry = ArchiveCaseCatalog::query()
+                ->where('title', $raw)
+                ->orderBy('sort_order')
+                ->first();
+
+            if (! $entry) {
+                return $values;
+            }
+        } else {
+            return $values;
+        }
+
+        if (! $entry) {
+            // Лавлахаас олдохгүй бол түлхүүрийг нүдэнд бичихгүй.
+            $values[$name] = null;
+
+            return $values;
+        }
+
+        $values[$name] = $entry->title;
+        $values['retention'] = $entry->retention('paper');
+        $values['retention_digital'] = $entry->retention('digital');
+
+        return $values;
+    }
+
+    /**
      * Хүснэгтийн нүдэн дээр нэг талбарыг шууд солино.
      *
      * Бүтэн маягт нээхгүйгээр «Баталсан» гэх мэт нэг талбарыг сольж
@@ -665,7 +801,14 @@ class ModuleResourceController extends Controller
         $field = collect($this->allFields($config))->firstWhere('name', $name);
         abort_unless($field !== null, 404);
 
-        $column = collect($columns)->firstWhere('edit', $name) ?? [];
+        /*
+         * Нэг талбарыг хэд хэдэн таб өөр тохиргоотой зарлаж болно
+         * (жишээ нь ХХНЖ-ийн гарчиг нь ҮЖ-ээс сонгогддог, бусад таб
+         * дээр энгийн текст). Тиймээс бүгдийг нь нийлүүлж авна.
+         */
+        $column = collect($columns)
+            ->where('edit', $name)
+            ->reduce(fn (array $carry, array $column) => array_merge($carry, $column), []);
 
         $rules = ['nullable'];
 
@@ -685,6 +828,27 @@ class ModuleResourceController extends Controller
         $data = $request->validate(['value' => $rules], [], ['value' => mb_strtolower($field['label'] ?? $name)]);
 
         $values = [$name => $data['value'] ?? null];
+
+        /*
+         * ҮЖ-ээс сонгосон гарчиг — хадгалах хугацаа нь хамт бичигдэнэ.
+         *
+         * Сонгоход «ҮЖ#12» гэсэн түлхүүр ирдэг. Хэрэглэгч гараараа
+         * бичсэн бол энэ нөхцөл таарахгүй тул бичсэн нь шууд хадгалагдана.
+         */
+        if (! empty($column['edit_catalog'])) {
+            $values = $this->applyCaseCatalog($values, $name, (string) ($data['value'] ?? ''));
+        }
+
+        /*
+         * Хэргийн индекс — зөвхөн нэгжийн дугаар сонгосон бол («04»)
+         * тухайн нэгжийн дараагийн сул дугаарыг нь нэмж тавина.
+         */
+        if (! empty($column['edit_index_unit']) && ArchiveCaseIndex::isUnit((string) ($data['value'] ?? ''))) {
+            $values[$name] = ArchiveCaseIndex::nextCode(
+                (string) $data['value'],
+                (string) ($row->scope ?? 'hhnj'),
+            );
+        }
 
         /*
          * Албан тушаал нь нэрээсээ хамаарна.
@@ -826,6 +990,7 @@ class ModuleResourceController extends Controller
 
         $data = $this->validated($request, $config);
         $data = $this->normalizeDecreeData($config, $data);
+        $data = $this->applyCasePickers($config, $data, (string) ($row->scope ?? 'hhnj'));
         $data = $this->storeUploadedFiles($request, $config, $data);
 
         $changes = $this->changedFields($row, $data, $config);
@@ -1486,6 +1651,10 @@ class ModuleResourceController extends Controller
                 'type' => $column['edit_type'] ?? ($options ? 'select' : 'text'),
                 'options' => $options,
                 'people' => (bool) ($column['edit_people'] ?? false),
+                // ҮЖ-ийн лавлахаас сонгох нүд.
+                'catalog' => (bool) ($column['edit_catalog'] ?? false),
+                // Нэгжийн индексээс сонгох нүд.
+                'index_unit' => (bool) ($column['edit_index_unit'] ?? false),
             ];
         }
 
