@@ -25,4 +25,13 @@ contextBridge.exposeInMainWorld('mdTabs', {
     onUpdateReady: (callback) => {
         ipcRenderer.on('tabs:update-ready', (event, version) => callback(version));
     },
+
+    /* ── Цонхны товчнууд ── */
+    minimize: () => ipcRenderer.send('win:minimize'),
+    maximize: () => ipcRenderer.send('win:maximize'),
+    close: () => ipcRenderer.send('win:close'),
+    isMaximized: () => ipcRenderer.invoke('win:is-maximized'),
+    onMaximized: (callback) => {
+        ipcRenderer.on('win:maximized', (event, value) => callback(Boolean(value)));
+    },
 });
