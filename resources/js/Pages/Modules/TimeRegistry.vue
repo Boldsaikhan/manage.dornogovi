@@ -369,7 +369,8 @@ const openedTotal = computed(() => {
                                             @change="toggleRow(person.key)"
                                         />
                                     </td>
-                                    <td class="ui-register__cell--no">{{ index + 1 }}</td>
+                                    <!-- Дугаарлалт ихээсээ бага руу. -->
+                                    <td class="ui-register__cell--no">{{ visiblePeople.length - index }}</td>
                                     <td class="px-1 py-1 text-center text-xs text-slate-600">
                                         <span class="ui-clamp-2">{{ dash(person.unit) }}</span>
                                     </td>
