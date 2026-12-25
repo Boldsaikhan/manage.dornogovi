@@ -183,7 +183,7 @@ const openedTotal = computed(() => {
 </script>
 
 <template>
-    <AuthenticatedLayout title="Цаг бүртгэл">
+    <AuthenticatedLayout title="Цаг ашиглалт">
         <div class="ui-page">
             <div v-if="allowed.length === 0" class="ui-card-pad text-sm text-slate-500">
                 Ээлжийн амралт, томилолт, чөлөөний аль нэгийг харах эрх байхгүй байна.
@@ -426,7 +426,7 @@ const openedTotal = computed(() => {
             <div v-if="opened" class="space-y-4 p-6">
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <h2 class="ui-title">Цаг бүртгэлийн мэдээлэл</h2>
+                        <h2 class="ui-title">Цаг ашиглалтын мэдээлэл</h2>
                         <p class="ui-subtitle">Хугацаа: {{ filters.from }} — {{ filters.to }}</p>
                     </div>
                     <button type="button" class="ui-icon-btn" title="Хаах" @click="closePerson">✕</button>

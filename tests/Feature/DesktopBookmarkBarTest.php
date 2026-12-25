@@ -25,19 +25,36 @@ class DesktopBookmarkBarTest extends TestCase
         $this->assertStringContainsString('watch(linkedSystems, pushBookmarks', $layout);
     }
 
-    public function test_хавчуурга_дэмждэг_програм_дээр_л_цэсийг_нууна(): void
+    public function test_холбосон_системүүд_цэснээс_арилахгүй(): void
     {
         $layout = $this->read('resources/js/Layouts/AuthenticatedLayout.vue');
 
-        // Зөвхөн чадварыг нь шалгана — хуучин хувилбарт цэс нь үлдэнэ.
-        $this->assertStringContainsString(
-            "typeof window.manageDesktop?.setBookmarks === 'function'",
-            $layout,
-        );
-        $this->assertStringContainsString(
-            '! linkedSystems.value.length || inDesktopApp.value',
-            $layout,
-        );
+        /*
+         * Хавчуурга нь нэмэлт богино зам — цэсийг орлохгүй. Цэснээс нь
+         * нэвтрэх тохиргоо засагддаг тул нуувал тэр боломж алга болно.
+         */
+        $this->assertStringNotContainsString('inDesktopApp', $layout);
+        $this->assertStringContainsString('if (! linkedSystems.value.length) {', $layout);
+    }
+
+    public function test_хаяг_нь_хулганаар_гарна(): void
+    {
+        $tabs = $this->read('desktop-app/src/tabs.html');
+        $main = $this->read('desktop-app/src/main.js');
+
+        // Байнгын хаягийн мөр байхгүй.
+        $this->assertStringNotContainsString('row--address', $tabs);
+
+        // Таб, хавчуурга, лого дээр хулгана аваачихад гарна.
+        $this->assertStringContainsString('const watchLink = (node, url) =>', $tabs);
+        $this->assertStringContainsString('watchLink(node, tab.url)', $tabs);
+        $this->assertStringContainsString('watchLink(node, item.url)', $tabs);
+
+        // Таб бүрийн хаягийг програм дамжуулдаг байх ёстой.
+        $this->assertStringContainsString('url: tab.view.webContents.getURL(),', $main);
+
+        // Хаягийн мөр хасагдсан тул толгой намссан.
+        $this->assertStringContainsString('const BASE_BAR_HEIGHT = 42;', $main);
     }
 
     public function test_програм_нь_зөвхөн_системийн_хуудсаас_хавчуурга_авна(): void
@@ -55,7 +72,7 @@ class DesktopBookmarkBarTest extends TestCase
     {
         $main = $this->read('desktop-app/src/main.js');
 
-        $this->assertStringContainsString('const BASE_BAR_HEIGHT = 74;', $main);
+        $this->assertStringContainsString('const BASE_BAR_HEIGHT = 42;', $main);
         $this->assertStringContainsString('const BOOKMARK_ROW_HEIGHT = 32;', $main);
         $this->assertStringContainsString(
             'barHeight = BASE_BAR_HEIGHT + (bookmarks.length ? BOOKMARK_ROW_HEIGHT : 0);',

@@ -183,8 +183,6 @@ onMounted(() => {
     window.addEventListener('keydown', onJumpShortcut);
     publishSystemHosts();
 
-    // Хавчуурга дэмждэг програм байж л цэсийг нь нууна.
-    inDesktopApp.value = typeof window.manageDesktop?.setBookmarks === 'function';
     pushBookmarks();
     try {
         sidebarCollapsed.value = localStorage.getItem(SIDEBAR_COLLAPSE_KEY) !== '0';
@@ -340,24 +338,15 @@ const user = computed(() => page.props.auth.user);
 const moduleNav = computed(() => page.props.moduleNav ?? []);
 const navSections = computed(() => moduleNav.value.map((group) => ({ type: 'group', group })));
 
-/**
- * Програм хавчуургыг ӨӨРӨӨ харуулж чадах уу.
- *
- * Чаддаг бол «Холбосон системүүд» нь хажуугийн цэсэнд биш, програмын
- * толгойд хавчуурга болж харагдана — хөтөч шиг нэг даралтаар нээнэ.
- *
- * ⚠️ Зүгээр «програм дотор уу» гэж шалгаж БОЛОХГҮЙ: 1.6.9 хүртэлх
- *    хувилбарт хавчуургын мөр байхгүй тул цэсийг нь нуувал холбосон
- *    системүүд нь хаанаас ч нээгдэхгүй болно. Иймд тухайн чадвар нь
- *    бодитоор байгаа эсэхээр нь шийднэ.
- */
-const inDesktopApp = ref(false);
-
 const sidebarBlocks = computed(() => {
     const blocks = [...navSections.value];
 
-    // Програм дотор хавчуурга болж гардаг тул цэсэнд давхардуулахгүй.
-    if (! linkedSystems.value.length || inDesktopApp.value) {
+    /*
+     * «Холбосон системүүд» нь хажуугийн цэсэнд ҮРГЭЛЖ харагдана.
+     * Ширээний програмын хавчуургын мөр нь нэмэлт богино зам — цэсийг
+     * орлохгүй, учир нь нэвтрэх тохиргоо нь зөвхөн цэснээс засагдана.
+     */
+    if (! linkedSystems.value.length) {
         return blocks;
     }
 

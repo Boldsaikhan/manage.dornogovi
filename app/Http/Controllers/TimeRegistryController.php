@@ -191,7 +191,7 @@ class TimeRegistryController extends Controller
             default => $this->exportTable($kind, $rows),
         };
 
-        $label = $kind === 'all' ? 'Цаг бүртгэл' : self::KIND_LABELS[$kind];
+        $label = $kind === 'all' ? 'Цаг ашиглалт' : self::KIND_LABELS[$kind];
         $scopeLabel = self::SCOPES[$filters['scope']] ?? null;
         $title = $label
             .($scopeLabel ? ' ('.$scopeLabel.')' : '')

@@ -101,8 +101,13 @@ const softenSsoCookies = (ses) => {
     );
 };
 
-/** Табын мөр + хаягийн мөрийн өндөр (px). */
-const BASE_BAR_HEIGHT = 74;
+/**
+ * Табын мөрийн өндөр (px).
+ *
+ * Хаягийн мөр байхаа больсон — холбоос нь хулгана аваачихад л хөвж
+ * гарах тул толгой нь 74-өөс 42 болж намссан.
+ */
+const BASE_BAR_HEIGHT = 42;
 
 /** Хавчуургын мөрийн өндөр — холбосон систем байвал нэмэгдэнэ. */
 const BOOKMARK_ROW_HEIGHT = 32;
@@ -325,6 +330,8 @@ const sendState = () => {
             active: tab.id === activeId,
             closable: ! tab.home,
             icon: tab.icon,
+            // Хулгана аваачихад харуулах холбоос.
+            url: tab.view.webContents.getURL(),
         })),
         canGoBack: current ? canGoBack(current.view.webContents) : false,
         canGoForward: current ? canGoForward(current.view.webContents) : false,

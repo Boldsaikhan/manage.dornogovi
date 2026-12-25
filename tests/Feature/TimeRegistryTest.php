@@ -70,7 +70,7 @@ class TimeRegistryTest extends TestCase
             ->flatMap(fn (array $group) => collect($group['items'] ?? [])->pluck('label'))
             ->all();
 
-        $this->assertContains('Цаг бүртгэл', $labels);
+        $this->assertContains('Цаг ашиглалт', $labels);
     }
 
     public function test_each_person_gets_one_row_however_many_records_they_have(): void
