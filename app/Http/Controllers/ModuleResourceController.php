@@ -1569,6 +1569,17 @@ class ModuleResourceController extends Controller
                 // Сонгох талбарын түлхүүрийг монгол нэрээр нь харуулна.
                 ! empty($col['from_options'])
                     => $this->selectOptions($config, $key)[$row->{$key} ?? ''] ?? ($row->{$key} ?? '—'),
+                /*
+                 * Огнооны багана — зөвхөн он сар өдөр.
+                 *
+                 * Загварт «date» гэж хөрвүүлсэн багана Carbon болж
+                 * ирдэг тул шууд мөр болговол «00:00:00» нь хамт
+                 * харагддаг байв.
+                 */
+                ! empty($col['date'])
+                    => $row->{$key} instanceof \DateTimeInterface
+                        ? $row->{$key}->format('Y-m-d')
+                        : ((string) ($row->{$key} ?? '') ?: '—'),
                 default => $this->serializeValue($row, $key),
             };
         }

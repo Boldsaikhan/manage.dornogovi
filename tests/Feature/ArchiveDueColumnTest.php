@@ -39,6 +39,8 @@ class ArchiveDueColumnTest extends TestCase
                 $this->assertTrue($column['date'] ?? false);
                 $this->assertSame('date', $column['edit_type'] ?? null);
                 $this->assertSame('2027-06-01', $props['rows'][0]['edit_values']['archive_due']);
+                // Хүснэгтэд цаггүй, зөвхөн он сар өдөр харагдана.
+                $this->assertSame('2027-06-01', $props['rows'][0]['archive_due']);
             });
     }
 
