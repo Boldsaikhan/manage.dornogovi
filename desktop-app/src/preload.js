@@ -48,6 +48,13 @@ if (onSite()) {
         autoLogin: (payload) => ipcRenderer.invoke('md:store', payload),
 
         openExternal: (url) => ipcRenderer.invoke('md:external', url),
+
+        /**
+         * Холбосон системүүдээ хавчуурга болгон харуулна.
+         *
+         * @param {Array<{name: string, url: string, icon?: string}>} list
+         */
+        setBookmarks: (list) => ipcRenderer.invoke('md:bookmarks', list),
     });
 }
 

@@ -182,6 +182,10 @@ const accentLabel = computed(
 onMounted(() => {
     window.addEventListener('keydown', onJumpShortcut);
     publishSystemHosts();
+
+    // Хавчуурга дэмждэг програм байж л цэсийг нь нууна.
+    inDesktopApp.value = typeof window.manageDesktop?.setBookmarks === 'function';
+    pushBookmarks();
     try {
         sidebarCollapsed.value = localStorage.getItem(SIDEBAR_COLLAPSE_KEY) !== '0';
         aiOpen.value = localStorage.getItem(AI_PANEL_KEY) === '1';
@@ -336,10 +340,24 @@ const user = computed(() => page.props.auth.user);
 const moduleNav = computed(() => page.props.moduleNav ?? []);
 const navSections = computed(() => moduleNav.value.map((group) => ({ type: 'group', group })));
 
+/**
+ * Програм хавчуургыг ӨӨРӨӨ харуулж чадах уу.
+ *
+ * Чаддаг бол «Холбосон системүүд» нь хажуугийн цэсэнд биш, програмын
+ * толгойд хавчуурга болж харагдана — хөтөч шиг нэг даралтаар нээнэ.
+ *
+ * ⚠️ Зүгээр «програм дотор уу» гэж шалгаж БОЛОХГҮЙ: 1.6.9 хүртэлх
+ *    хувилбарт хавчуургын мөр байхгүй тул цэсийг нь нуувал холбосон
+ *    системүүд нь хаанаас ч нээгдэхгүй болно. Иймд тухайн чадвар нь
+ *    бодитоор байгаа эсэхээр нь шийднэ.
+ */
+const inDesktopApp = ref(false);
+
 const sidebarBlocks = computed(() => {
     const blocks = [...navSections.value];
 
-    if (! linkedSystems.value.length) {
+    // Програм дотор хавчуурга болж гардаг тул цэсэнд давхардуулахгүй.
+    if (! linkedSystems.value.length || inDesktopApp.value) {
         return blocks;
     }
 
@@ -378,6 +396,9 @@ const publishSystemHosts = () => {
 };
 
 watch(systemHosts, publishSystemHosts);
+
+// Систем нэмэгдэх, хасагдах бүрд хавчуургыг шинэчилнэ.
+watch(linkedSystems, pushBookmarks, { deep: true });
 
 /* ── Цэсний бүлгийг хураах ───────────────────────────────────────────
  *
@@ -427,6 +448,29 @@ const isCurrent = (routeName) => {
         return route().current(routeName);
     } catch {
         return false;
+    }
+};
+
+/**
+ * Холбосон системүүдээ програмын хавчуургын мөрөнд дамжуулна.
+ *
+ * Админ шинэ систем нэмэх, эрх өөрчлөгдөх бүрд хавчуурга нь өөрөө
+ * шинэчлэгдэнэ — програмд хаягийг нь гараар бичих шаардлагагүй.
+ */
+const pushBookmarks = () => {
+    if (! window.manageDesktop?.setBookmarks) {
+        return;
+    }
+
+    const list = linkedSystems.value.map((sys) => ({
+        name: sys.name,
+        url: new URL(linkedSystemOpenUrl(sys), window.location.origin).toString(),
+    }));
+
+    try {
+        window.manageDesktop.setBookmarks(list);
+    } catch {
+        // Програмын хувилбар хуучин — хавчуурга гарахгүй, цэс нь ажиллана.
     }
 };
 
