@@ -150,7 +150,7 @@
         <button type="button" class="ghost hidden" id="browser">Хөтчөөр татах</button>
         <button type="button" class="ghost hidden" id="later">Дараа</button>
         <button type="button" class="primary" id="start">Одоо шинэчлэх</button>
-        <button type="button" class="primary hidden" id="finish">Дууссан</button>
+        <button type="button" class="primary hidden" id="finish">Одоо дахин эхлүүлэх</button>
     </div>
 
     <script>
@@ -180,12 +180,26 @@
             }
 
             if (state.kind === 'ready') {
-                el('title').textContent = 'Шинэчлэлт татагдлаа';
-                el('state').textContent = 'Дууссан дарахад програм хаагдаж, шинэ хувилбар суугаад дахин нээгдэнэ.';
-                el('fill').style.width = '100%';
+                el('title').textContent = 'Шинэ хувилбар бэлэн';
+
+                if (state.latest) {
+                    el('version').textContent = `Хувилбар ${state.current} → ${state.latest}`;
+                }
+
+                if (state.notes) {
+                    el('notes').textContent = state.notes;
+                    el('notes').classList.remove('hidden');
+                }
+
+                el('state').textContent = 'Шинэчлэлт ардаа татагдлаа. Одоо дахин эхлүүлж болно, '
+                    + 'эсвэл ажлаа үргэлжлүүлээд програмаа хаахад өөрөө суучихна.';
+                el('state').classList.remove('hidden');
+                el('bar').classList.add('hidden');
+                el('browser').classList.add('hidden');
                 el('start').classList.add('hidden');
-                el('later').classList.add('hidden');
+                el('later').classList.toggle('hidden', Boolean(state.force));
                 el('finish').classList.remove('hidden');
+                el('finish').disabled = false;
 
                 return;
             }

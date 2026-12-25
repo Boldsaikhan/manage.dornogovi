@@ -20,7 +20,7 @@ const {
 } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { checkForUpdates } = require('./updater');
+const { checkForUpdates, installPendingOnQuit } = require('./updater');
 
 /*
  * Chromium гуравдагч cookie/storage-ийг хуваадаг тул Keycloak (auth.itc.gov.mn)
@@ -708,15 +708,28 @@ if (! app.requestSingleInstanceLock()) {
 
         createMainWindow();
 
-        // Эхлэхэд нэг удаа, дараа нь 6 цаг тутамд шинэчлэлтээ шалгана.
+        /*
+         * Шинэ хувилбарыг хурдан авахын тулд ойр ойрхон шалгана.
+         * Шалгалт нь ердөө жижиг JSON — сүлжээнд ачаалал өгөхгүй.
+         * Шинэ хувилбар олдвол ардаа татаад л мэдэгдэнэ.
+         */
         setTimeout(() => checkForUpdates(SITE_URL, { parent: win }), 8000);
-        setInterval(() => checkForUpdates(SITE_URL, { parent: win }), 6 * 60 * 60 * 1000);
+        setInterval(() => checkForUpdates(SITE_URL, { parent: win }), 20 * 60 * 1000);
 
         app.on('activate', () => {
             if (! win || win.isDestroyed()) {
                 createMainWindow();
             }
         });
+    });
+
+    /*
+     * Татчихсан шинэчлэлт байвал програм хаагдах мөчид нь дуугүйхэн
+     * суулгана — хэрэглэгч юу ч дарах шаардлагагүй, дараагийн удаа
+     * шинэ хувилбараар нээгдэнэ.
+     */
+    app.on('before-quit', () => {
+        installPendingOnQuit();
     });
 
     app.on('window-all-closed', () => {

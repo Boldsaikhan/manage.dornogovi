@@ -91,15 +91,39 @@ class DesktopAppController extends Controller
      */
     public static function bundledVersion(): string
     {
+        return (string) (self::bundledManifest()['version'] ?? '');
+    }
+
+    /**
+     * Build-ийн бичсэн version.json бүхэлдээ.
+     *
+     * `npm run release` нь хувилбар, хэмжээ, sha256, огноог нэг дор
+     * бичдэг тул суулгац болон мэдээлэл хэзээ ч зөрөхгүй.
+     *
+     * @return array{version: string, size: int, sha256: string, built_at: string, notes: string}
+     */
+    public static function bundledManifest(): array
+    {
+        $empty = ['version' => '', 'size' => 0, 'sha256' => '', 'built_at' => '', 'notes' => ''];
         $file = base_path('resources/desktop/version.json');
 
         if (! is_file($file)) {
-            return '';
+            return $empty;
         }
 
         $data = json_decode((string) file_get_contents($file), true);
 
-        return is_array($data) ? trim((string) ($data['version'] ?? '')) : '';
+        if (! is_array($data)) {
+            return $empty;
+        }
+
+        return [
+            'version' => trim((string) ($data['version'] ?? '')),
+            'size' => (int) ($data['size'] ?? 0),
+            'sha256' => strtolower(trim((string) ($data['sha256'] ?? ''))),
+            'built_at' => trim((string) ($data['built_at'] ?? '')),
+            'notes' => trim((string) ($data['notes'] ?? '')),
+        ];
     }
 
     /**

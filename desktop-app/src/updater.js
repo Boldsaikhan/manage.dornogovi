@@ -11,6 +11,7 @@
 
 const { app, BrowserWindow, ipcMain, net, shell } = require('electron');
 const { spawn } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -28,6 +29,15 @@ const note = (message) => {
         fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), line);
     } catch (error) {
         // Бичиж чадахгүй бол чимээгүй өнгөрнө.
+    }
+};
+
+/** Файлын sha256 — татсан суулгац бүтэн эсэхийг шалгана. */
+const sha256Of = (file) => {
+    try {
+        return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    } catch (error) {
+        return '';
     }
 };
 
@@ -205,6 +215,15 @@ let wired = false;
 /** Суулгац ажиллуулах гэж байгаа — цонх хаагдахыг зөвшөөрнө. */
 let installing = false;
 
+/** Ардаа татаж байгаа — давхар татахаас сэргийлнэ. */
+let busy = false;
+
+/** Бэлэн суулгацыг програм хаагдахад ажиллуулах эсэх. */
+let installOnQuit = false;
+
+/** Аль хувилбарыг санал болгосон бэ — нэг хувилбарыг дахин дахин сануулахгүй. */
+let offeredVersion = '';
+
 const send = (state) => {
     if (updateWin && ! updateWin.isDestroyed()) {
         updateWin.webContents.send('update:state', state);
@@ -212,6 +231,14 @@ const send = (state) => {
 };
 
 const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1);
+
+/** Цонхонд харуулах мэдээлэл — татах хаяг, файлын зам явуулахгүй. */
+const shown = () => (pending ? {
+    latest: pending.latest,
+    current: pending.current,
+    notes: pending.notes,
+    force: pending.force,
+} : {});
 
 /**
  * Алдааг харуулна.
@@ -262,14 +289,31 @@ const closeWindow = () => {
     releaseParent();
 };
 
-const startDownload = async () => {
+/**
+ * Суулгацыг татаж, бүтэн эсэхийг нь шалгана.
+ *
+ * `quiet` үед цонх нээлгүй, зөвхөн ардаа татна — хэрэглэгч ажлаа
+ * тасалдуулахгүй. Татаж дуусмагц л мэдэгдэнэ.
+ *
+ * @param {{quiet?: boolean}} options
+ */
+const startDownload = async ({ quiet = false } = {}) => {
     if (! pending) {
-        return;
+        return false;
     }
 
-    note(`татаж эхлэв: ${pending.url}`);
-
     const target = path.join(app.getPath('temp'), `Manage-Dornogovi-Setup-${pending.latest}.exe`);
+
+    // Өмнө нь татчихсан бол дахин татахгүй — sha256-оор баталгаажуулна.
+    if (pending.sha256 && fs.existsSync(target) && sha256Of(target) === pending.sha256) {
+        note(`өмнө татсан суулгац олдов: ${target}`);
+        pending.file = target;
+        send({ kind: 'ready', ...shown() });
+
+        return true;
+    }
+
+    note(`татаж эхлэв${quiet ? ' (ардаа)' : ''}: ${pending.url}`);
 
     try {
         await downloadTo(pending.url, target, (done, total) => {
@@ -283,9 +327,12 @@ const startDownload = async () => {
         });
     } catch (error) {
         note(`татахад алдаа: ${error.message}`);
-        fail(error.message);
 
-        return;
+        if (! quiet) {
+            fail(error.message);
+        }
+
+        return false;
     }
 
     // Суулгац бүтэн эсэхийг шалгана — тасарсан файл чимээгүй унадаг.
@@ -304,16 +351,32 @@ const startDownload = async () => {
         if (pending.size && size !== pending.size) {
             throw new Error('Татсан файлын хэмжээ таарахгүй байна.');
         }
+
+        // Серверийн хэлсэн sha256-той тулгана — завсраар солигдсоныг барина.
+        if (pending.sha256 && sha256Of(target) !== pending.sha256) {
+            throw new Error('Татсан файлын хяналтын нийлбэр таарахгүй байна.');
+        }
     } catch (error) {
         note(`шалгалт амжилтгүй: ${error.message}`);
-        fail(error.message);
 
-        return;
+        try {
+            fs.unlinkSync(target);
+        } catch (removeError) {
+            // Устгаж чадахгүй бол дараагийн татах үед дарж бичигдэнэ.
+        }
+
+        if (! quiet) {
+            fail(error.message);
+        }
+
+        return false;
     }
 
     note(`татаж дууслаа: ${target}`);
     pending.file = target;
-    send({ kind: 'ready' });
+    send({ kind: 'ready', ...shown() });
+
+    return true;
 };
 
 const wire = () => {
@@ -324,12 +387,15 @@ const wire = () => {
     wired = true;
 
     ipcMain.on('update:ready', () => {
-        if (pending) {
-            send({ kind: 'offer', ...pending });
+        if (! pending) {
+            return;
         }
+
+        // Ардаа татчихсан бол шууд «суулгахад бэлэн» төлвөөр нээнэ.
+        send({ kind: pending.file ? 'ready' : 'offer', ...shown() });
     });
 
-    ipcMain.on('update:start', startDownload);
+    ipcMain.on('update:start', () => startDownload());
     ipcMain.on('update:later', closeWindow);
 
     // Автомат шинэчлэлт бүтэхгүй бол хөтчөөр татаж, гараар суулгана.
@@ -425,6 +491,11 @@ async function checkForUpdates(siteUrl, { silent = true, parent = null, notify =
             notify(text);
         }
     };
+
+    if (busy) {
+        return true;
+    }
+
     let manifest;
 
     try {
@@ -451,19 +522,89 @@ async function checkForUpdates(siteUrl, { silent = true, parent = null, notify =
         return true;
     }
 
-    pending = {
-        latest,
-        current,
-        notes: String(manifest.notes || ''),
-        force: Boolean(manifest.force),
-        url: new URL(manifest.url, siteUrl).toString(),
-        size: Number(manifest.size) || 0,
-        file: null,
-    };
+    // Энэ хувилбарыг аль хэдийн татчихсан бол дахин татахгүй.
+    const already = pending?.latest === latest && pending.file;
 
-    openWindow(parent);
+    if (! already) {
+        pending = {
+            latest,
+            current,
+            notes: String(manifest.notes || ''),
+            force: Boolean(manifest.force),
+            url: new URL(manifest.url, siteUrl).toString(),
+            size: Number(manifest.size) || 0,
+            sha256: String(manifest.sha256 || '').toLowerCase(),
+            file: null,
+        };
+    }
+
+    parentWin = parent ?? parentWin;
+
+    /*
+     * Хэрэглэгч өөрөө «Шинэчлэх» дарсан бол урьдын адил цонх нээж,
+     * татах явцыг нь харуулна.
+     */
+    if (! silent) {
+        openWindow(parent);
+
+        return true;
+    }
+
+    /*
+     * Автомат шалгалт — ажлыг нь таслахгүйн тулд ЦОНХ НЭЭХГҮЙ ардаа
+     * татна. Татаж дуусмагц л мэдэгдэж, суулгахад бэлэн болно.
+     */
+    if (! pending.file) {
+        busy = true;
+
+        try {
+            const ok = await startDownload({ quiet: true });
+
+            if (! ok) {
+                return false;
+            }
+        } finally {
+            busy = false;
+        }
+    }
+
+    note(`шинэ хувилбар бэлэн боллоо: v${pending.latest}`);
+
+    // Програм хаагдахад нь дуугүйхэн суулгахаар тэмдэглэнэ.
+    installOnQuit = true;
+
+    /*
+     * Нэг хувилбарыг зөвхөн НЭГ удаа сануулна. «Дараа» гэж хаасан
+     * хүнд 20 минут тутам цонх гарч ирвэл залхаана — хаахад нь
+     * чимээгүй суучих тул дахин сануулах шаардлагагүй.
+     */
+    if (offeredVersion === pending.latest) {
+        return true;
+    }
+
+    offeredVersion = pending.latest;
+    openWindow(parentWin);
 
     return true;
 }
 
-module.exports = { checkForUpdates, compareVersions };
+/**
+ * Програм хаагдах үед бэлэн суулгацыг ажиллуулна.
+ *
+ * Хэрэглэгч «Дараа» гэж сонгосон ч ажлаа дуусгаад програмаа хаахад
+ * шинэ хувилбар өөрөө суучихна — дараагийн удаа шинэ хувилбараар
+ * нээгдэнэ.
+ */
+function installPendingOnQuit() {
+    if (installing || ! installOnQuit || ! pending?.file) {
+        return false;
+    }
+
+    installing = true;
+    note('хаагдах үед суулгахаар дараалалд оруулав');
+    launchInstallerAfterExit(pending.file);
+
+    return true;
+}
+
+module.exports = { checkForUpdates, compareVersions, installPendingOnQuit };
