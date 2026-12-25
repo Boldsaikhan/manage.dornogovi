@@ -294,6 +294,8 @@ return [
             // Гарчгийг ХХНЖ-ийн хэргүүдээс сонгоно.
             ['key' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'align' => 'left', 'edit' => 'title', 'edit_case_list' => true],
             ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period', 'edit_period_range' => true],
+            // Нэг хэрэг олон боть болж хуваагдана — зөвхөн тоо.
+            ['key' => 'volume', 'label' => 'Боть', 'edit' => 'volume', 'edit_type' => 'number'],
             ['key' => 'page_count', 'label' => 'Хуудасны тоо', 'edit' => 'page_count', 'edit_type' => 'number'],
             ['key' => 'note', 'label' => 'Тэмдэглэл', 'align' => 'left', 'edit' => 'note'],
         ],
@@ -301,6 +303,7 @@ return [
             ['name' => 'unit', 'label' => 'Хэлтэс', 'type' => 'select', 'options' => \App\Support\ArchiveCaseIndex::unitOptions()],
             ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'archive_case_list', 'required' => true],
             ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'period_range'],
+            ['name' => 'volume', 'label' => 'Боть', 'type' => 'number'],
             ['name' => 'page_count', 'label' => 'Хуудасны тоо', 'type' => 'number'],
             ['name' => 'section', 'label' => 'Бүлэг', 'type' => 'text'],
             ['name' => 'note', 'label' => 'Тэмдэглэл', 'type' => 'textarea'],
@@ -317,6 +320,8 @@ return [
                      */
                     ['key' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'align' => 'left', 'edit' => 'title', 'edit_case_list' => true],
                     ['key' => 'period', 'label' => 'Он цагийн хязгаар', 'edit' => 'period', 'edit_period_range' => true],
+                    // Нэг хэрэг олон боть болж хуваагдана — зөвхөн тоо.
+                    ['key' => 'volume', 'label' => 'Боть', 'edit' => 'volume', 'edit_type' => 'number'],
                     ['key' => 'page_count', 'label' => 'Хуудасны тоо', 'edit' => 'page_count', 'edit_type' => 'number'],
                     ['key' => 'retention', 'label' => 'Жагсаалтын зүйлийн дугаар, хадгалах хугацаа', 'align' => 'left', 'edit' => 'retention'],
                     ['key' => 'note', 'label' => 'Тэмдэглэл', 'align' => 'left', 'edit' => 'note'],
@@ -325,6 +330,7 @@ return [
                     ['name' => 'unit', 'label' => 'Хэлтэс', 'type' => 'select', 'options' => \App\Support\ArchiveCaseIndex::unitOptions()],
                     ['name' => 'title', 'label' => 'Хадгаламжийн нэгжийн гарчиг', 'type' => 'archive_case_list', 'required' => true],
                     ['name' => 'period', 'label' => 'Он цагийн хязгаар', 'type' => 'period_range'],
+                    ['name' => 'volume', 'label' => 'Боть', 'type' => 'number'],
                     ['name' => 'page_count', 'label' => 'Хуудасны тоо', 'type' => 'number'],
                     ['name' => 'retention', 'label' => 'Жагсаалтын зүйлийн дугаар, хадгалах хугацаа', 'type' => 'text'],
                     ['name' => 'section', 'label' => 'Бүлэг', 'type' => 'text'],
