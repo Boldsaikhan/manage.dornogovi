@@ -878,7 +878,15 @@ ipcMain.handle('md:bookmarks', (event, list) => {
     return true;
 });
 
-/** Хавчуурга дарахад шинэ табд нээнэ. */
+/**
+ * Хавчуурга дарахад нээнэ — НЭГ систем НЭГ таб.
+ *
+ * ⚠️ Урьд нь табын одоогийн хаягтай тулгаж шалгадаг байв. Гэтэл нээсэн
+ *    хаяг нь нэвтрэлтийн системүүд рүү дамжин өөрчлөгддөг тул ижил
+ *    хавчуургыг дахин дарахад ХОЁР ДАХЬ таб нээгдэж байлаа. Нэг
+ *    Keycloak дээр хоёр нэвтрэлт зэрэг явахад session cookie нь
+ *    солигдож «Cookie олдсонгүй» гэж уначихдаг.
+ */
 ipcMain.on('tabs:open', (event, url) => {
     const target = String(url ?? '');
 
@@ -886,16 +894,60 @@ ipcMain.on('tabs:open', (event, url) => {
         return;
     }
 
-    // Аль хэдийн нээлттэй байвал шинээр нээхгүй, тэр руу нь шилжинэ.
-    const open = tabs.find((tab) => tab.view.webContents.getURL() === target);
+    // Энэ хавчуургаар нээсэн таб аль хэдийн байна уу.
+    const open = tabs.find((tab) => ! tab.home && tab.openedWith === target);
 
-    if (open) {
-        activate(open.id);
+    if (! open) {
+        /*
+         * Өөр систем рүү нэвтрэлт яг явж байвал шинийг эхлүүлэхгүй.
+         * Нэг Keycloak дээр хоёр нэвтрэлт зэрэг явбал хоёулаа уначихдаг.
+         */
+        const busy = tabs.find((tab) => {
+            try {
+                return isSsoHost(new URL(tab.view.webContents.getURL()).host)
+                    && tab.view.webContents.isLoading();
+            } catch {
+                return false;
+            }
+        });
+
+        if (busy) {
+            activate(busy.id);
+            tabBar?.webContents.send('tabs:notice', 'Эхлээд энэ нэвтрэлтээ дуусгана уу.');
+
+            return;
+        }
+
+        createTab(target);
 
         return;
     }
 
-    createTab(target);
+    activate(open.id);
+
+    const contents = open.view.webContents;
+
+    // Ачаалж байгаа буюу нэвтрэлт дундуур бол тасалдуулахгүй.
+    if (contents.isLoading()) {
+        return;
+    }
+
+    let host = '';
+
+    try {
+        host = new URL(contents.getURL()).host;
+    } catch {
+        // Хаяггүй — дахин эхлүүлнэ.
+    }
+
+    /*
+     * Зорьсон систем дээрээ хүрчихсэн бол зүгээр л тэр руу нь шилжинэ.
+     * Харин манай хуудсан дээр, эсвэл нэвтрэлтийн системд гацсан
+     * (жишээ нь «Cookie олдсонгүй») бол нэвтрэлтийг дахин эхлүүлнэ.
+     */
+    if (host === '' || host === SITE_HOST || isSsoHost(host)) {
+        contents.loadURL(target);
+    }
 });
 
 ipcMain.on('tabs:activate', (event, id) => activate(Number(id)));
