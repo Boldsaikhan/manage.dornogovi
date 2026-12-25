@@ -73,6 +73,8 @@ class ModuleResourceController extends Controller
             $config['fields'] = $view['fields'] ?? $config['fields'];
         }
 
+        $serverFilters = $this->applyServerFilters($request, $config, $query);
+
         $scopeTabs = [];
         $counts = collect();
         if ($scopes) {
@@ -142,6 +144,7 @@ class ModuleResourceController extends Controller
 
         return Inertia::render('Modules/ResourceIndex', [
             'scopeTabs' => $scopeTabs,
+            'serverFilters' => $serverFilters,
             'activeScope' => $activeScope,
             'scopeField' => $scopes ? $scopeColumn : null,
             'scopeCategories' => $canManageScopes
@@ -291,6 +294,9 @@ class ModuleResourceController extends Controller
         }
 
         ModuleOwnScope::apply($query, $request->user(), $module);
+
+        // Хүснэгтэд шүүж харсныгаа л татна.
+        $this->applyServerFilters($request, $config, $query);
 
         // Сонгосон мөр байвал зөвхөн түүнийг татна.
         $ids = collect(explode(',', (string) $request->query('ids', '')))
@@ -1522,6 +1528,43 @@ class ModuleResourceController extends Controller
     }
 
     /** Үндсэн болон табын бүх баганыг нэг жагсаалт болгоно. */
+    /**
+     * Сервер талд шүүгддэг багануудыг хэрэглэнэ.
+     *
+     * Жагсаалт нь сүүлийн 1000 мөрөөр хязгаарлагддаг тул хөтөч дээрх
+     * хайлт нь ачаалагдсан хэсгийг л шүүнэ. Хэлтэс гэх мэт бүлэглэх
+     * баганыг бүрэн шүүхийн тулд сервер дээр, хязгаарлахаас нь өмнө
+     * шүүнэ.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Model>  $query
+     * @return array<string, string> Багана бүрийн сонгосон утга
+     */
+    private function applyServerFilters(Request $request, array $config, $query): array
+    {
+        $filters = [];
+
+        foreach ($config['columns'] ?? [] as $column) {
+            if (empty($column['server_filter'])) {
+                continue;
+            }
+
+            $key = (string) $column['key'];
+            $value = trim((string) $request->query('f_'.$key, ''));
+            $filters[$key] = $value;
+
+            if ($value === '') {
+                continue;
+            }
+
+            // «—» нь бөглөөгүй мөрүүдийг шүүнэ.
+            $value === '—'
+                ? $query->where(fn ($q) => $q->whereNull($key)->orWhere($key, ''))
+                : $query->where($key, $value);
+        }
+
+        return $filters;
+    }
+
     private function allColumns(array $config): array
     {
         $columns = $config['columns'] ?? [];
